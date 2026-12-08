@@ -23,4 +23,4 @@ require (
 	golang.org/x/text v0.41.0 // indirect
 )
 
-replace gioui.org => github.com/gregdel/gio v0.0.0-20261123113452-9967fc97be47
+replace gioui.org => github.com/gregdel/gio v0.0.0-20261208233839-c75579d8dabf

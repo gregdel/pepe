@@ -79,7 +79,7 @@ let
       ];
     };
 
-    vendorHash = "sha256-+Uyo2IFgk3ikY0puoGevppgFScIA+9yXJ8WMw3Q7Zoc=";
+    vendorHash = "sha256-tVNBcvS/jy09Bl02Wu3+PzGyP7/+boFkToEwzT11q/Y=";
 
     subPackages = [ "." ];
     tags = lib.optional (!withX11) "nox11" ++ lib.optional (!withVulkan) "novulkan";
