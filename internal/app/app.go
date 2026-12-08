@@ -128,9 +128,11 @@ type App struct {
 	mpvPath          string
 	playerFullscreen bool
 	playerPolicy     playerPolicy
-	playerCleanupDir string            // retained until launcher teardown is confirmed
-	playerDone       chan playerResult // goroutine → event loop
-	progress         *progressStore    // resume positions and watched marks
+	playerCleanupDir string                      // retained until launcher teardown is confirmed
+	playerDone       chan playerResult           // goroutine → event loop
+	progress         *progressStore              // resume positions and watched marks
+	showStates       map[string]showWatchSummary // by show ID, for progress.rev
+	showStatesRev    uint64
 
 	// opt-in HTTP transport; mutable app state stays on the event loop
 	webUI           *webUI

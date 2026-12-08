@@ -9,6 +9,7 @@ import (
 
 	"gioui.org/f32"
 	"gioui.org/font"
+	"gioui.org/io/semantic"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/op/clip"
@@ -630,7 +631,38 @@ func (a *App) terminalRow(gtx C, node *RadixNode, currentPath string, selected b
 				}
 				return a.twoTone(gtx, spBrowse, currentPath, fullString[len(currentPath):], titleCol, colorPrimary)
 			}),
+			layout.Rigid(func(gtx C) D {
+				return a.rowWatchMark(gtx, a.mediaWatchState(media), selected)
+			}),
 		)
+	})
+}
+
+// rowWatchMark draws a catalog title's watch state as a trailing icon: a play
+// icon while it plays, a check once watched, a resume icon in progress.
+func (a *App) rowWatchMark(gtx C, state watchState, selected bool) D {
+	icon, col, label := watchStateIcon(state), colorSubtle, ""
+	switch state {
+	case watchStateNone:
+		return D{}
+	case watchStatePlaying:
+		col, label = colorPrimary, "Now playing"
+	case watchStateWatched:
+		label = "Watched"
+	case watchStateInProgress:
+		label = "In progress"
+	}
+	if selected {
+		col = colorSelectFg
+	}
+	return layout.Inset{Left: dp12}.Layout(gtx, func(gtx C) D {
+		macro := op.Record(gtx.Ops)
+		dims := a.iconMark(gtx, icon, spTiny, "", col, font.Normal)
+		call := macro.Stop()
+		defer clip.Rect{Max: dims.Size}.Push(gtx.Ops).Pop()
+		semantic.LabelOp(label).Add(gtx.Ops)
+		call.Add(gtx.Ops)
+		return dims
 	})
 }
 

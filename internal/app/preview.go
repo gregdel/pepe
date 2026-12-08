@@ -197,7 +197,8 @@ func (a *App) previewMovie(gtx C, media *MediaItem) D {
 
 	return a.previewShell(gtx, func(gtx C) D {
 		meta := buildMetaLine(movie.Year, movie.Runtime, formatQualityBadge(movie.Quality), float64(movie.Rating), movie.Genres)
-		return a.previewMediaContent(gtx, media, meta, func(gtx C) D {
+		state, pos := a.movieWatchState(id)
+		return a.previewMediaContent(gtx, media, meta, state, movieWatchStatus(state, pos), func(gtx C) D {
 			return a.movieThumb(gtx, id, unit.Dp(140), radiusPoster)
 		})
 	})
@@ -211,14 +212,17 @@ func (a *App) previewShow(gtx C, media *MediaItem) D {
 	showID := show.ImdbID
 
 	return a.previewShell(gtx, func(gtx C) D {
-		return a.previewMediaContent(gtx, media, buildShowSummary(show), func(gtx C) D {
+		state, watched, total := a.showWatchState(media.ID)
+		status := showWatchStatus(state, watched, total)
+		return a.previewMediaContent(gtx, media, buildShowSummary(show), state, status, func(gtx C) D {
 			return a.showPoster(gtx, showID, unit.Dp(140), radiusPoster)
 		})
 	})
 }
 
-// previewMediaContent lays out the shared poster, title, and metadata.
-func (a *App) previewMediaContent(gtx C, media *MediaItem, meta string, poster layout.Widget) D {
+// previewMediaContent lays out the shared poster, title, metadata and watch
+// status, in colorFg (colorPrimary while playing) over the preview scrim.
+func (a *App) previewMediaContent(gtx C, media *MediaItem, meta string, state watchState, status string, poster layout.Widget) D {
 	return layout.Flex{Axis: layout.Horizontal, Alignment: layout.End}.Layout(gtx,
 		layout.Rigid(poster),
 		layout.Rigid(layout.Spacer{Width: dp24}.Layout),
@@ -241,6 +245,18 @@ func (a *App) previewMediaContent(gtx C, media *MediaItem, meta string, poster l
 						return D{}
 					}
 					return a.body(gtx, spMeta, meta, colorFg, 2)
+				}),
+				layout.Rigid(func(gtx C) D {
+					if status == "" {
+						return D{}
+					}
+					col, weight := colorFg, font.Normal
+					if state == watchStatePlaying {
+						col, weight = colorPrimary, font.Medium
+					}
+					return layout.Inset{Top: dp8}.Layout(gtx, func(gtx C) D {
+						return a.iconMark(gtx, watchStateIcon(state), spMeta, status, col, weight)
+					})
 				}),
 			)
 		}),

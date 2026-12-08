@@ -241,7 +241,8 @@ pops, because Gio blends in linear light.
   focus target.
 - **Catalog rows:**
   - Group rows: the label, a count pill and a `›`.
-  - Title rows: a small poster thumbnail and the title.
+  - Title rows: a small poster thumbnail, the title and, at the end, the
+    title's watch-state icon (see Watch state). Group rows carry no state.
   - In both, the letters the user has already typed (the radix path) are in
     `colorFg` and the rest of the label in `colorPrimary`, so the next
     choice stands out. A focused row is all `colorSelectFg`.
@@ -256,10 +257,21 @@ pops, because Gio blends in linear light.
 - **Watch state:** a check icon in `colorSubtle`. Detail pages add the label
   "Watched"; episode rows show only the icon. The resume position gets its
   own `colorFg` line in the episode info block, since Enter resumes from it.
+  - Catalog title rows show the state as an icon only: the check once
+    watched, a history icon while in progress, in `colorSubtle`
+    (`colorSelectFg` on a focused row). A movie is in progress when it has a
+    resume position and is not watched; a show when some of its available
+    episodes are watched or started, and watched once all of them are.
+  - The terminal preview adds one status line under the metadata, with the
+    same icon, in `colorFg` over its scrim: "Watched", "In progress · resume
+    from 1:02:03" for movies, "In progress · 2 of 6 episodes watched" or
+    "Watched · 6 episodes" for shows.
 - **Now playing:** on the title mpv is playing, Enter does nothing and the
   help bar drops its play hint. The movie's Play button reads "Now playing";
   the episode row shows a play icon in `colorPrimary` instead of the check,
-  and the info block's resume line becomes "Now playing" with the icon.
+  and the info block's resume line becomes "Now playing" with the icon. In
+  the catalog, the playing movie or show gets the same icon on its row and
+  "Now playing" as its preview status.
 - **Playback failure:** only on the failed title's detail page, right under
   its Play button (movies) or in place of the resume line (episodes): a
   short reason in `colorError` and "Details in Logs" in `colorSubtle`. Raw

@@ -723,6 +723,7 @@ var (
 	}
 	playIcon              = mustIcon(icons.AVPlayArrow)
 	watchedIcon           = mustIcon(icons.ActionDone)
+	inProgressIcon        = mustIcon(icons.ActionHistory)
 	posterPlaceholderIcon = mustIcon(icons.AVMovie)
 )
 

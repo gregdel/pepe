@@ -42,6 +42,7 @@ type progressFile struct {
 // are written by one goroutine after progressSaveDelay, newest state only.
 type progressStore struct {
 	entries map[string]progressEntry // event loop only
+	rev     uint64                   // bumped on every change to entries
 	now     func() time.Time
 
 	path    string // empty keeps progress in memory
@@ -101,6 +102,7 @@ func (p *progressStore) open(path string, logger func() *slog.Logger) {
 		} else if err == nil && (file.Version == progressVersion || file.Version == 1) {
 			if file.Items != nil {
 				p.entries = file.Items
+				p.rev++
 			}
 			if file.Version == 1 {
 				// Marks from before watch sync are local history canapé may lack:
@@ -189,8 +191,9 @@ func (p *progressStore) flush() {
 	}
 }
 
-// changed queues the current state for the writer.
+// changed records a change to entries and queues the state for the writer.
 func (p *progressStore) changed() {
+	p.rev++
 	if p.path == "" {
 		return
 	}
