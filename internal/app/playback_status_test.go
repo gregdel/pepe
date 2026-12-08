@@ -70,8 +70,9 @@ func TestMovieDetailPlayingTitle(t *testing.T) {
 
 func TestShowDetailPlayingEpisode(t *testing.T) {
 	f := playingFixture(t, episodeMediaKey("show-one", 1, 2))
-	f.app.progress.entries[episodeMediaKey("show-one", 1, 2)] = progressEntry{Pos: 300}
 	f.app.pushShowDetail(&MediaItem{ID: "show-one", Title: "Fixture Show", Type: mediaKindShow})
+	// Set after opening, which would otherwise select S01E02 to resume it.
+	f.app.progress.entries[episodeMediaKey("show-one", 1, 2)] = progressEntry{Pos: 300}
 	if err := f.driver.Refresh(); err != nil {
 		t.Fatal(err)
 	}

@@ -75,8 +75,8 @@ func TestContextHintsMatchActions(t *testing.T) {
 		t.Fatal("tabs advertise immediate playback")
 	}
 	a.detail.show.down()
-	if !has("enter", "play episode") {
-		t.Fatal("episode playback hint missing")
+	if !has("enter", "play episode") || !has("←→", "seasons") {
+		t.Fatal("episode playback or season hint missing")
 	}
 	for _, state := range []SubtitlePopupState{SubtitlePopupLoading, SubtitlePopupReady, SubtitlePopupDownloading, SubtitlePopupDone, SubtitlePopupError} {
 		a.subPopup = &SubtitlePopup{state: state}

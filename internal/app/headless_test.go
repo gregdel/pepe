@@ -558,8 +558,12 @@ func TestHeadlessShowSeasonAndEpisodeNavigation(t *testing.T) {
 
 	headlessKey(t, f, "DownArrow")
 	headlessKey(t, f, "LeftArrow")
+	if f.app.detail == nil || show.focus != focusEpisodes || show.seasonCursor != 0 {
+		t.Fatalf("left from season 2 episodes = (detail=%v, focus=%v, season=%d)", f.app.detail != nil, show.focus, show.seasonCursor)
+	}
+	headlessKey(t, f, "LeftArrow")
 	if f.app.detail != nil {
-		t.Fatal("left from show episode focus did not close detail")
+		t.Fatal("left from the first season's episodes did not close detail")
 	}
 }
 

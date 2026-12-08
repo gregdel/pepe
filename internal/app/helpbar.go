@@ -82,7 +82,7 @@ func (a *App) contextHints() []hint {
 			if d.show.focus == focusTabs {
 				hints = []hint{{key: "←→", label: "seasons"}, {key: "↓/enter", label: "episodes"}}
 			} else {
-				hints = []hint{{key: "↑↓", label: "episodes"}}
+				hints = []hint{{key: "↑↓", label: "episodes"}, {key: "←→", label: "seasons"}}
 				if ep := d.show.currentEpisode(); ep != nil && (ep.Episode == nil || playing == "" ||
 					playing != episodeMediaKey(ep.ShowID, ep.Episode.Season, ep.Episode.Episode)) {
 					hints = append(hints, hint{key: "enter", label: "play episode"})

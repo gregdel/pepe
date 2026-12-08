@@ -168,7 +168,7 @@ settings, buttons.
 | State | Look |
 | --- | --- |
 | **Focused** | The focus fill (`colorSelectBg`, `radiusRow`) behind the item, `colorSelectFg` bold text, and the item lifted from its centre together with its fill (`focusLift`). No outline ring. |
-| **Current, not focused** | `colorSurface2` fill; label or icon in `colorPrimary`. E.g. the active listing on the rail while the catalog has focus, the current season while episodes have focus. |
+| **Current, not focused** | `colorSurface2` fill; label or icon in `colorPrimary`. E.g. the active listing on the rail while the catalog has focus, the current season while episodes have focus, the episode Down enters while the season tabs have focus. |
 | **Editing** | A text field being edited: `colorSurface2` with a 2 dp white ring, so the caret and selection stay visible. This is the only place the ring is used. |
 | **Rest** | No fill. |
 

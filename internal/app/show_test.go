@@ -182,18 +182,63 @@ func TestPushShowDetailStartsOnSeasonTabs(t *testing.T) {
 	}
 }
 
-func TestHandleShowKeysLeftExitsFromEpisodeFocus(t *testing.T) {
-	for _, action := range []inputAction{actionLeft} {
-		t.Run("left", func(t *testing.T) {
-			a := &App{detail: &detailScreen{}}
-			s := &showPage{focus: focusEpisodes}
+func TestPushShowDetailSelectsResumeEpisode(t *testing.T) {
+	show := testShow("tt002", "Show", 2002)
+	show.Seasons = map[int]*papi.Season{}
+	for season := 1; season <= 2; season++ {
+		episodes := map[int]*papi.Episode{}
+		for episode := 1; episode <= 3; episode++ {
+			episodes[episode] = headlessEpisode(season, episode, "E")
+		}
+		show.Seasons[season] = &papi.Season{Season: season, Episodes: episodes}
+	}
+	ep := func(season, episode int) string { return episodeMediaKey(show.ImdbID, season, episode) }
 
-			a.handleShowAction(action, s)
-
-			if a.detail != nil {
-				t.Fatal("left did not exit show details")
+	for _, tc := range []struct {
+		name            string
+		watched         []string
+		started         []string
+		season, episode int
+	}{
+		{name: "nothing watched", season: 0, episode: 0},
+		{name: "after the furthest watched", watched: []string{ep(1, 1), ep(1, 3), ep(1, 2)}, season: 1, episode: 0},
+		{name: "started episode", watched: []string{ep(1, 1)}, started: []string{ep(1, 2)}, season: 0, episode: 1},
+		{name: "watched after a started one", started: []string{ep(1, 2)}, watched: []string{ep(2, 1)}, season: 1, episode: 1},
+		{name: "finished show", watched: []string{ep(2, 3)}, season: 0, episode: 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a := &App{client: &APIClient{shows: map[string]*papi.Show{show.ImdbID: show}}, progress: newProgressStore()}
+			for _, key := range tc.started {
+				a.progress.recordPlayback(key, 600, 0, false)
+			}
+			for _, key := range tc.watched {
+				a.progress.toggleWatched(key)
+			}
+			a.pushShowDetail(&MediaItem{ID: show.ImdbID, Title: show.Title, Type: mediaKindShow})
+			s := a.detail.show
+			if s.focus != focusTabs || s.seasonCursor != tc.season || s.epCursor != tc.episode {
+				t.Fatalf("opened on season %d, episode %d, zone %v; want season %d, episode %d on the tabs",
+					s.seasonCursor, s.epCursor, s.focus, tc.season, tc.episode)
 			}
 		})
+	}
+}
+
+func TestHandleShowKeysChangeSeasonFromEpisodes(t *testing.T) {
+	a := &App{detail: &detailScreen{}}
+	s := &showPage{focus: focusEpisodes, seasons: []*DynamicNode{{}, {}}, epCursor: 2}
+
+	a.handleShowAction(actionRight, s)
+	if s.seasonCursor != 1 || s.epCursor != 0 || s.focus != focusEpisodes {
+		t.Fatalf("right = season %d, episode %d, zone %v; want season 1, episode 0 in episodes", s.seasonCursor, s.epCursor, s.focus)
+	}
+	a.handleShowAction(actionLeft, s)
+	if a.detail == nil || s.seasonCursor != 0 || s.focus != focusEpisodes {
+		t.Fatalf("left = season %d, zone %v, detail %v; want season 0 in episodes", s.seasonCursor, s.focus, a.detail)
+	}
+	a.handleShowAction(actionLeft, s)
+	if a.detail != nil {
+		t.Fatal("left from the first season's episodes did not exit show details")
 	}
 }
 

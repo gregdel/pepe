@@ -136,6 +136,42 @@ func (a *App) revealEpisode(key string) {
 	}
 }
 
+// resumeEpisode returns the season and episode cursors a show page opens on:
+// the furthest episode, in show order, that is watched or started: the next
+// one if watched, itself if only started. It is the first episode when nothing
+// is, or when the last episode is watched, so a finished show reopens at its
+// start. Order rather than time decides, since canapé pulls carry no time.
+func (a *App) resumeEpisode(seasons []*DynamicNode) (season, episode int) {
+	if a.progress == nil {
+		return 0, 0
+	}
+	type cursor struct{ season, episode int }
+	var order []cursor
+	last, after := -1, false // furthest touched episode; resume after it
+	for si, s := range seasons {
+		for ei, node := range s.Children {
+			order = append(order, cursor{si, ei})
+			if node.Episode == nil {
+				continue
+			}
+			key := episodeMediaKey(node.ShowID, node.Episode.Season, node.Episode.Episode)
+			switch {
+			case a.progress.watched(key):
+				last, after = len(order)-1, true
+			case a.progress.position(key) > 0:
+				last, after = len(order)-1, false
+			}
+		}
+	}
+	if after {
+		last++
+	}
+	if last < 0 || last >= len(order) {
+		return 0, 0
+	}
+	return order[last].season, order[last].episode
+}
+
 // left switches to the previous season.
 func (s *showPage) left() { s.switchSeason(-1) }
 
@@ -166,17 +202,20 @@ func (a *App) pushShowDetail(media *MediaItem) {
 	if len(seasonNodes) == 0 {
 		return
 	}
+	seasonCursor, epCursor := a.resumeEpisode(seasonNodes)
 	a.detail = &detailScreen{
 		kind:      detailShow,
 		enteredAt: time.Now(),
 		show: &showPage{
-			showID:   show.ImdbID,
-			title:    media.Title,
-			seasons:  seasonNodes,
-			focus:    focusTabs,
-			tabsList: layout.List{Axis: layout.Horizontal},
-			epList:   layout.List{Axis: layout.Vertical},
-			infoList: layout.List{Axis: layout.Vertical},
+			showID:       show.ImdbID,
+			title:        media.Title,
+			seasons:      seasonNodes,
+			seasonCursor: seasonCursor,
+			epCursor:     epCursor,
+			focus:        focusTabs,
+			tabsList:     layout.List{Axis: layout.Horizontal},
+			epList:       layout.List{Axis: layout.Vertical},
+			infoList:     layout.List{Axis: layout.Vertical},
 		},
 	}
 }

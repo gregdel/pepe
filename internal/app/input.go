@@ -216,19 +216,15 @@ func (a *App) handleShowAction(action inputAction, show *showPage) {
 	case actionHome:
 		a.navigateHome()
 	case actionLeft:
-		if show.focus == focusTabs {
-			if show.seasonCursor == 0 {
-				a.popDetail()
-				return
-			}
-			show.left()
-		} else {
+		// Left and Right change season from the tabs and the episodes alike;
+		// Left leaves the page from the first season.
+		if show.seasonCursor == 0 {
 			a.popDetail()
+			return
 		}
+		show.left()
 	case actionRight:
-		if show.focus == focusTabs {
-			show.right()
-		}
+		show.right()
 	case actionActivate:
 		if show.focus == focusTabs {
 			show.focus = focusEpisodes

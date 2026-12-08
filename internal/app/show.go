@@ -133,15 +133,20 @@ func (a *App) showEpisodeList(gtx C, s *showPage) D {
 			func(gtx C, i int) D {
 				node := episodes[i]
 				selected := i == s.epCursor && s.focus == focusEpisodes
+				// The episode Down enters, shown while the season tabs have focus.
+				current := i == s.epCursor && s.focus == focusTabs
 
 				code, title := episodeDisplayParts(node)
 				return a.clickableLayout(gtx, fmt.Sprintf("episode:%s:%d:%d", s.showID, s.seasonCursor, i), strings.TrimSpace("Play "+code+" "+title), func(gtx C) D {
-					return a.focusRowShell(gtx, selected, false, browseRowHeight, func(gtx C) D {
+					return a.focusRowShell(gtx, selected, current, browseRowHeight, func(gtx C) D {
 						titleCol := colorFg
 						subCol := colorSubtle
-						if selected {
+						switch {
+						case selected:
 							titleCol = colorSelectFg
 							subCol = colorSelectFg
+						case current:
+							titleCol = colorPrimary
 						}
 						weight := font.Normal
 						if selected {
