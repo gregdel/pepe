@@ -158,6 +158,10 @@ type App struct {
 	sseCancel        context.CancelFunc
 	sseDone          <-chan struct{}
 
+	// canapé watch sync, nil when not configured
+	watchSync       *watchSync
+	watchedPullDone chan watchedPull // goroutine → event loop
+
 	// posters for the preview and detail pages
 	images *asyncCache[paint.ImageOp]
 	// small posters for catalog rows, cached apart so the large posters do
@@ -452,6 +456,9 @@ func (a *App) Close() {
 	a.stopLoadRetry()
 	// mpv may outlive pépé; keep the last position it reported.
 	a.applyPlaybackSnapshot(a.playerTracker)
+	// Push that last mark before saving, so the file records what canapé took.
+	a.watchSync.close()
+	a.drainWatchSync()
 	a.progress.close()
 	a.logs.setNotify(nil)
 	if a.webUI != nil {
@@ -500,6 +507,7 @@ func Run(w *gioapp.Window, client *APIClient, sseCh <-chan struct{}, config *Con
 	if config != nil {
 		a.StartWebUI(config.WebUIAddr)
 		a.openProgress(config)
+		a.openWatchSync(config)
 	}
 	defer a.pumpEvents(wake)()
 	return a.runResult(a.run(func() event.Event {
@@ -634,6 +642,8 @@ func (a *App) drainChannels() {
 
 	a.drainRefresh()
 	a.drainLoadRetry()
+	a.drainWatchSync()
+	a.drainWatchedPull()
 
 	a.drainSubtitlePopup()
 

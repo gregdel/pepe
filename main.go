@@ -72,7 +72,7 @@ func main() {
 		config.Fullscreen = false
 	}
 
-	logs := app.NewLogBuffer(config.Token)
+	logs := app.NewLogBuffer(config.Token, config.CanapeToken)
 	logFile, err := configureLogging(*logFilePath, logs)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Failed to open log file '%s': %v\n", *logFilePath, err)

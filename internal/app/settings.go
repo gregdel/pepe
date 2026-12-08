@@ -85,6 +85,10 @@ var settingRows = []settingRow{
 		field: func(c *Config) any { return &c.PolochonURL }},
 	{key: "polochon_token", label: "Polochon token", hint: "Not set",
 		field: func(c *Config) any { return &c.Token }},
+	{key: "canape_url", label: "canapé URL", hint: "Watch sync disabled",
+		field: func(c *Config) any { return &c.CanapeURL }},
+	{key: "canape_token", label: "canapé token", hint: "Not set",
+		field: func(c *Config) any { return &c.CanapeToken }},
 	{key: "mpv_path", label: "mpv path", hint: "mpv",
 		field: func(c *Config) any { return &c.MPVPath }},
 	{key: "fullscreen", label: "Fullscreen window", kind: settingToggle,
@@ -322,7 +326,13 @@ func (a *App) saveSettings(form *settingsForm) {
 	cfg := form.config()
 	effective := *cfg
 	effective.applyEnv()
-	if err := effective.Validate(); err != nil {
+	// Validate leaves canapé out so a bad value only disables sync at
+	// startup; the form can fix it, so a save must not write one.
+	err := effective.Validate()
+	if err == nil {
+		err = effective.ValidateCanape()
+	}
+	if err != nil {
 		form.setMessage(err.Error(), true)
 		return
 	}

@@ -212,7 +212,7 @@ func newUI() (*app.App, func(), error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	logs, logger = newLogger(config.Token)
+	logs, logger = newLogger(config.Token, config.CanapeToken)
 	client, err := app.NewAPIClient(config.PolochonURL, config.Token, logger)
 	if err != nil {
 		return nil, nil, err

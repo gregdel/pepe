@@ -13,7 +13,8 @@ import (
 )
 
 const (
-	progressVersion = 1
+	// progressVersion 2 added Unsynced; version 1 files are migrated.
+	progressVersion = 2
 	// watchedFraction of the duration counts as watched: credits rarely reach EOF.
 	watchedFraction = 0.9
 	// progressSaveDelay coalesces bursts of marks into one write.
@@ -26,7 +27,10 @@ const (
 type progressEntry struct {
 	Pos     float64 `json:"pos,omitempty"` // resume position in seconds
 	Watched bool    `json:"watched,omitempty"`
-	At      int64   `json:"at"` // last change, Unix seconds
+	// Unsynced marks a local Watched change canapé has not accepted yet: pulls
+	// never override it. A local unmark keeps its entry until it is synced.
+	Unsynced bool  `json:"unsynced,omitempty"`
+	At       int64 `json:"at"` // last change, Unix seconds
 }
 
 type progressFile struct {
@@ -48,6 +52,9 @@ type progressStore struct {
 	done    chan struct{}
 	delay   time.Duration
 	logger  func() *slog.Logger
+
+	// onWatchedChange, when set, is told each local watched flag change.
+	onWatchedChange func(key string, watched bool)
 }
 
 func newProgressStore() *progressStore {
@@ -79,6 +86,7 @@ func DefaultProgressPath() (string, error) {
 // keeps progress in memory, and a corrupt one is moved aside first.
 func (p *progressStore) open(path string, logger func() *slog.Logger) {
 	p.logger = logger
+	migrated := false
 	data, err := os.ReadFile(path)
 	switch {
 	case errors.Is(err, os.ErrNotExist):
@@ -90,9 +98,20 @@ func (p *progressStore) open(path string, logger func() *slog.Logger) {
 		if err := json.Unmarshal(data, &file); err == nil && file.Version > progressVersion {
 			logger().Warn("unsupported watch progress version; not saving", "path", path, "version", file.Version)
 			return
-		} else if err == nil && file.Version == progressVersion {
+		} else if err == nil && (file.Version == progressVersion || file.Version == 1) {
 			if file.Items != nil {
 				p.entries = file.Items
+			}
+			if file.Version == 1 {
+				// Marks from before watch sync are local history canapé may lack:
+				// push them instead of letting the first pull clear them.
+				for key, entry := range p.entries {
+					if entry.Watched {
+						entry.Unsynced = true
+						p.entries[key] = entry
+					}
+				}
+				migrated = true
 			}
 			break
 		}
@@ -111,6 +130,9 @@ func (p *progressStore) open(path string, logger func() *slog.Logger) {
 	p.quit = make(chan struct{})
 	p.done = make(chan struct{})
 	go p.writer()
+	if migrated {
+		p.changed()
+	}
 }
 
 // close writes any pending change and stops the writer, waiting at most
@@ -201,9 +223,10 @@ func (p *progressStore) recordPlayback(key string, pos, duration float64, eof bo
 		return
 	}
 	entry := p.entries[key]
+	finished := eof || duration > 0 && pos >= watchedFraction*duration
 	switch {
-	case eof || duration > 0 && pos >= watchedFraction*duration:
-		entry = progressEntry{Watched: true}
+	case finished:
+		entry = progressEntry{Watched: true, Unsynced: true}
 	case pos > minimumResumePosition:
 		entry.Pos = pos
 	default:
@@ -212,22 +235,99 @@ func (p *progressStore) recordPlayback(key string, pos, duration float64, eof bo
 	entry.At = p.now().Unix()
 	p.entries[key] = entry
 	p.changed()
+	if finished {
+		// Every finished playback counts, so a rewatch is recorded too.
+		p.notifyWatched(key, true)
+	}
 }
 
 // toggleWatched flips the watched mark. Marking clears the resume point;
-// unmarking keeps one left by a partial rewatch.
+// unmarking keeps one left by a partial rewatch. The entry stays, unsynced,
+// until canapé accepts the change, so a pull cannot undo it.
 func (p *progressStore) toggleWatched(key string) {
 	if key == "" {
 		return
 	}
-	if entry := p.entries[key]; entry.Watched && entry.Pos > 0 {
-		p.entries[key] = progressEntry{Pos: entry.Pos, At: p.now().Unix()}
-	} else if entry.Watched {
-		delete(p.entries, key)
+	entry := p.entries[key]
+	if entry.Watched {
+		entry = progressEntry{Pos: entry.Pos}
 	} else {
-		p.entries[key] = progressEntry{Watched: true, At: p.now().Unix()}
+		entry = progressEntry{Watched: true}
 	}
+	entry.Unsynced = true
+	entry.At = p.now().Unix()
+	p.entries[key] = entry
 	p.changed()
+	p.notifyWatched(key, entry.Watched)
+}
+
+// unsyncedChanges returns the watched value of every change canapé has not
+// accepted yet.
+func (p *progressStore) unsyncedChanges() map[string]bool {
+	changes := make(map[string]bool)
+	for key, entry := range p.entries {
+		if entry.Unsynced {
+			changes[key] = entry.Watched
+		}
+	}
+	return changes
+}
+
+// markSynced records that canapé accepted watched for key, unless a newer
+// local change replaced it meanwhile.
+func (p *progressStore) markSynced(key string, watched bool) {
+	entry, ok := p.entries[key]
+	if !ok || !entry.Unsynced || entry.Watched != watched {
+		return
+	}
+	entry.Unsynced = false
+	p.setEntry(key, entry)
+	p.changed()
+}
+
+// setEntry stores entry, dropping it when it holds nothing worth keeping.
+func (p *progressStore) setEntry(key string, entry progressEntry) {
+	if !entry.Watched && !entry.Unsynced && entry.Pos == 0 {
+		delete(p.entries, key)
+		return
+	}
+	p.entries[key] = entry
+}
+
+// notifyWatched reports a local watched change to onWatchedChange, if set.
+func (p *progressStore) notifyWatched(key string, watched bool) {
+	if p.onWatchedChange != nil {
+		p.onWatchedChange(key, watched)
+	}
+}
+
+// applyRemoteWatched makes the watched flags match remote, the watched keys
+// canapé returned, except for unsynced entries and keys in local, changed
+// since the pull started. Resume positions are kept.
+func (p *progressStore) applyRemoteWatched(remote, local map[string]bool) {
+	changed := false
+	now := p.now().Unix()
+	for key, entry := range p.entries {
+		if entry.Unsynced || local[key] || entry.Watched == remote[key] {
+			continue
+		}
+		changed = true
+		entry.Watched = remote[key]
+		entry.At = now
+		p.setEntry(key, entry)
+	}
+	for key := range remote {
+		if local[key] {
+			continue
+		}
+		if _, ok := p.entries[key]; !ok {
+			p.entries[key] = progressEntry{Watched: true, At: now}
+			changed = true
+		}
+	}
+	if changed {
+		p.changed()
+	}
 }
 
 // openProgress keeps progress on disk unless the config turns it off.

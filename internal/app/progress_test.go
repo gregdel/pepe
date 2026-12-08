@@ -38,8 +38,8 @@ func TestRecordPlaybackWatchedRules(t *testing.T) {
 		stored        bool
 	}{
 		{name: "interrupted", pos: 600, duration: 3000, want: progressEntry{Pos: 600}, stored: true},
-		{name: "credits", pos: 2700, duration: 3000, want: progressEntry{Watched: true}, stored: true},
-		{name: "eof", pos: 100, eof: true, want: progressEntry{Watched: true}, stored: true},
+		{name: "credits", pos: 2700, duration: 3000, want: progressEntry{Watched: true, Unsynced: true}, stored: true},
+		{name: "eof", pos: 100, eof: true, want: progressEntry{Watched: true, Unsynced: true}, stored: true},
 		{name: "unknown duration", pos: 2900, want: progressEntry{Pos: 2900}, stored: true},
 		{name: "barely started", pos: 10, duration: 3000},
 	} {
@@ -82,8 +82,13 @@ func TestToggleWatched(t *testing.T) {
 		t.Fatalf("marked = %+v, want watched without resume", entry)
 	}
 	p.toggleWatched("episode:s:1:2")
+	// The unmark is kept, unsynced, so a canapé pull cannot undo it.
+	if entry := p.entries["episode:s:1:2"]; entry.Watched || !entry.Unsynced || entry.Pos != 0 {
+		t.Fatalf("unmarked = %+v, want an unsynced unmark", entry)
+	}
+	p.markSynced("episode:s:1:2", false)
 	if _, ok := p.entries["episode:s:1:2"]; ok {
-		t.Fatal("unmarking kept the entry")
+		t.Fatal("a synced unmark kept the entry")
 	}
 	p.toggleWatched("")
 	if len(p.entries) != 0 {
@@ -127,7 +132,7 @@ func TestProgressSavesCoalescedOnClose(t *testing.T) {
 	}
 	p.close()
 	items := readProgressFile(t, path)
-	if len(items) != 2 || items["movie:a"].Pos != 120 || !items["movie:b"].Watched {
+	if len(items) != 3 || items["movie:a"].Pos != 120 || !items["movie:b"].Watched || !items["movie:c"].Unsynced {
 		t.Fatalf("saved = %+v", items)
 	}
 	entries, err := os.ReadDir(filepath.Dir(path))
@@ -211,7 +216,7 @@ func TestProgressUnreadableFileIsNeverOverwritten(t *testing.T) {
 
 func TestProgressNewerVersionIsNeverOverwritten(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "progress.json")
-	future := `{"v":2,"items":{}}`
+	future := `{"v":3,"items":{}}`
 	if err := os.WriteFile(path, []byte(future), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -221,6 +226,25 @@ func TestProgressNewerVersionIsNeverOverwritten(t *testing.T) {
 	p.close()
 	if data, _ := os.ReadFile(path); string(data) != future || !p.watched("movie:a") {
 		t.Fatalf("file = %s, in memory = %v", data, p.watched("movie:a"))
+	}
+}
+
+func TestProgressMigratesVersion1(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "progress.json")
+	v1 := `{"v":1,"items":{"movie:a":{"watched":true,"at":1},"movie:b":{"pos":300,"at":1}}}`
+	if err := os.WriteFile(path, []byte(v1), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	p := newProgressStore()
+	p.delay = time.Hour
+	p.open(path, testLogger)
+	if got := p.unsyncedChanges(); len(got) != 1 || !got["movie:a"] {
+		t.Fatalf("unsynced = %v, want only the v1 mark", got)
+	}
+	p.close()
+	items := readProgressFile(t, path) // checks the version is current
+	if !items["movie:a"].Unsynced || items["movie:b"].Unsynced || items["movie:b"].Pos != 300 {
+		t.Fatalf("saved = %+v", items)
 	}
 }
 
@@ -288,8 +312,9 @@ func TestHeadlessToggleWatched(t *testing.T) {
 	}
 
 	a.pushShowDetail(&MediaItem{ID: "show-one", Title: "Fixture Show", Type: mediaKindShow})
+	before := len(a.progress.entries)
 	headlessKey(t, f, "W")
-	if len(a.progress.entries) != 0 || hasHint("watched") {
+	if len(a.progress.entries) != before || hasHint("watched") {
 		t.Fatal("w on season tabs marked something")
 	}
 	headlessKey(t, f, "DownArrow")

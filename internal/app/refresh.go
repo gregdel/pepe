@@ -63,6 +63,7 @@ func (a *App) drainRefresh() {
 			a.loadErr = nil
 			a.stopLoadRetry()
 			a.applyRefreshResult(result.snapshot)
+			a.startWatchedPull()
 		}
 
 		pending := a.refreshPending

@@ -173,6 +173,44 @@ func TestHeadlessSettingsEditAndSave(t *testing.T) {
 	}
 }
 
+func TestHeadlessSettingsSaveCanape(t *testing.T) {
+	f, path, closed := newSettingsFixture(t, "polochon_url: http://p\npolochon_token: t\n", nil)
+	form := f.app.browse.settings
+	for _, label := range []string{"canapé URL", "canapé token", "Watch sync disabled"} {
+		if !headlessHasLabel(f.driver.Tree(), label) {
+			t.Fatalf("Settings page is missing %q", label)
+		}
+	}
+
+	// A URL without a token is refused before anything is written.
+	moveSettingsTo(t, f, form, settingIndex(t, "canape_url"))
+	headlessKey(t, f, "Enter")
+	typeSetting(t, f, "https://canape.example")
+	headlessKey(t, f, "Enter")
+	moveSettingsTo(t, f, form, settingsSaveRow)
+	headlessKey(t, f, "Enter")
+	if !form.failed || !strings.Contains(form.message, "canape_token") || *closed {
+		t.Fatalf("canapé URL without a token was accepted: %q", form.message)
+	}
+
+	moveSettingsTo(t, f, form, settingIndex(t, "canape_token"))
+	headlessKey(t, f, "Enter")
+	typeSetting(t, f, "jwt")
+	headlessKey(t, f, "Enter")
+	moveSettingsTo(t, f, form, settingsSaveRow)
+	headlessKey(t, f, "Enter")
+	if form.failed || !*closed {
+		t.Fatalf("valid canapé settings did not save: %q", form.message)
+	}
+	saved, err := ReadConfigFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved.CanapeURL != "https://canape.example" || saved.CanapeToken != "jwt" {
+		t.Fatalf("saved canapé settings = %q %q", saved.CanapeURL, saved.CanapeToken)
+	}
+}
+
 func TestEditKeyFiltersLeaveTextToEditor(t *testing.T) {
 	var editor widget.Editor
 	var names []key.Name

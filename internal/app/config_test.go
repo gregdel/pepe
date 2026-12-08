@@ -555,3 +555,69 @@ func TestSaveConfigFileRefusesUpdateThatDoesNotReadBack(t *testing.T) {
 		t.Fatalf("file changed: %q", data)
 	}
 }
+
+func TestValidateCanape(t *testing.T) {
+	for _, tc := range []struct {
+		name, url, token string
+		ok               bool
+	}{
+		{name: "disabled", ok: true},
+		{name: "enabled", url: "https://canape.example", token: "jwt", ok: true},
+		{name: "url only", url: "https://canape.example"},
+		{name: "token only", token: "jwt"},
+		{name: "unusable url", url: "canape.example", token: "jwt"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := DefaultConfig()
+			cfg.PolochonURL, cfg.Token = "https://polochon.example", "token"
+			cfg.CanapeURL, cfg.CanapeToken = tc.url, tc.token
+			if err := cfg.ValidateCanape(); (err == nil) != tc.ok {
+				t.Fatalf("ValidateCanape() = %v, want ok %v", err, tc.ok)
+			}
+			// A bad canapé value only disables sync: it must never keep the
+			// config from loading.
+			if err := cfg.Validate(); err != nil {
+				t.Fatalf("Validate() = %v", err)
+			}
+		})
+	}
+}
+
+func TestCanapeEnvOverrides(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	if err := os.WriteFile(path, []byte("polochon_url: https://polochon.example\npolochon_token: token\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("CANAPE_URL", "https://canape.example")
+	t.Setenv("CANAPE_TOKEN", "jwt")
+	cfg, err := LoadConfig(path)
+	if err != nil {
+		t.Fatalf("LoadConfig: %v", err)
+	}
+	if cfg.CanapeURL != "https://canape.example" || cfg.CanapeToken != "jwt" {
+		t.Fatalf("canapé settings = %q, %q", cfg.CanapeURL, cfg.CanapeToken)
+	}
+}
+
+func TestSaveConfigFileKeepsCanapeSettings(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	original := "polochon_url: https://polochon.example\npolochon_token: token\ncanape_url: https://canape.example\ncanape_token: jwt\n"
+	if err := os.WriteFile(path, []byte(original), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := ReadConfigFile(path)
+	if err != nil {
+		t.Fatalf("ReadConfigFile: %v", err)
+	}
+	cfg.Fullscreen = true
+	if err := SaveConfigFile(path, cfg); err != nil {
+		t.Fatalf("SaveConfigFile: %v", err)
+	}
+	saved, err := ReadConfigFile(path)
+	if err != nil {
+		t.Fatalf("ReadConfigFile: %v", err)
+	}
+	if saved.CanapeURL != "https://canape.example" || saved.CanapeToken != "jwt" || !saved.Fullscreen {
+		t.Fatalf("saved config = %+v", saved)
+	}
+}

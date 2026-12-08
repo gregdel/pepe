@@ -48,6 +48,8 @@ type Config struct {
 	HelpBar            *bool          `yaml:"help_bar"` // nil means visible, including minimal programmatic configs
 	MPVOSD             string         `yaml:"mpv_osd"`
 	SaveProgress       *bool          `yaml:"save_progress"` // nil means on
+	CanapeURL          string         `yaml:"canape_url"`
+	CanapeToken        string         `yaml:"canape_token"`
 }
 
 // saveProgress reports whether watch progress is kept on disk.
@@ -190,6 +192,8 @@ func parseConfig(data []byte) (*Config, error) {
 func (c *Config) normalize() {
 	c.PolochonURL = strings.TrimSpace(c.PolochonURL)
 	c.Token = strings.TrimSpace(c.Token)
+	c.CanapeURL = strings.TrimSpace(c.CanapeURL)
+	c.CanapeToken = strings.TrimSpace(c.CanapeToken)
 	c.WebUIAddr = strings.TrimSpace(c.WebUIAddr)
 	if c.MPVPath = strings.TrimSpace(c.MPVPath); c.MPVPath == "" {
 		c.MPVPath = "mpv"
@@ -206,6 +210,8 @@ var configEnv = []struct {
 }{
 	{"polochon_url", "POLOCHON_URL", func(c *Config) *string { return &c.PolochonURL }, false},
 	{"polochon_token", "POLOCHON_TOKEN", func(c *Config) *string { return &c.Token }, false},
+	{"canape_url", "CANAPE_URL", func(c *Config) *string { return &c.CanapeURL }, false},
+	{"canape_token", "CANAPE_TOKEN", func(c *Config) *string { return &c.CanapeToken }, false},
 	{"mpv_path", "POLOCHON_MPV", func(c *Config) *string { return &c.MPVPath }, true},
 }
 
@@ -471,6 +477,25 @@ func writeFileAtomic(path string, data []byte) error {
 	if d, err := os.Open(dir); err == nil {
 		_ = d.Sync()
 		_ = d.Close()
+	}
+	return nil
+}
+
+// ValidateCanape checks the optional canapé watch-sync settings: both or
+// neither must be set. Validate leaves it out: at startup a bad value only
+// turns watch sync off, so a TV-only user is never stuck on the setup screen.
+// The settings form checks it before saving.
+func (c *Config) ValidateCanape() error {
+	switch {
+	case c.CanapeURL == "" && c.CanapeToken == "":
+		return nil
+	case c.CanapeURL == "":
+		return fmt.Errorf("canape_url is not set but canape_token is (config file or CANAPE_URL)")
+	case c.CanapeToken == "":
+		return fmt.Errorf("canape_token is not set but canape_url is (config file or CANAPE_TOKEN)")
+	}
+	if u, err := url.Parse(c.CanapeURL); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return fmt.Errorf("canape_url must be an http:// or https:// URL")
 	}
 	return nil
 }
