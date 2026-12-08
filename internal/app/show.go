@@ -80,7 +80,7 @@ func showCounts(show *papi.Show) (seasons, episodes int) {
 // showTabs renders the horizontal season selector.
 func (a *App) showTabs(gtx C, s *showPage) D {
 	return layout.Inset{Top: dp4, Bottom: dp4}.Layout(gtx, func(gtx C) D {
-		return a.focusList(gtx, &s.tabsList, &s.tabsMotion, s.showID, len(s.seasons), s.seasonCursor, s.focus == focusTabs,
+		return a.focusList(gtx, &s.tabsList, &s.tabsMotion, showMotionKey{showID: s.showID, version: s.version}, len(s.seasons), s.seasonCursor, s.focus == focusTabs,
 			focusStyle{paint: func(gtx C, _ int, size image.Point) {
 				// The tab's pill, without the gap after it.
 				fillRounded(gtx, image.Pt(size.X-gtx.Dp(dp8), size.Y), radiusRow, colorSelectBg)
@@ -110,10 +110,12 @@ func (a *App) showTabs(gtx C, s *showPage) D {
 	})
 }
 
-// episodeMotionKey identifies an episode list: switching seasons snaps.
-type episodeMotionKey struct {
-	showID string
-	season int
+// showMotionKey identifies the contents of a show page list, so switching
+// season or refreshing the seasons (version) snaps.
+type showMotionKey struct {
+	showID  string
+	version int
+	season  *DynamicNode // the episode list's season; nil for the tabs
 }
 
 // showEpisodeList shares the page's reading surface with the episode synopsis.
@@ -128,7 +130,7 @@ func (a *App) showEpisodeList(gtx C, s *showPage) D {
 
 		episodes := season.Children
 		playing := a.playingMediaKey()
-		key := episodeMotionKey{showID: s.showID, season: s.seasonCursor}
+		key := showMotionKey{showID: s.showID, version: s.version, season: season}
 		return a.focusList(gtx, &s.epList, &s.epMotion, key, len(episodes), s.epCursor, s.focus == focusEpisodes, rowFocus,
 			func(gtx C, i int) D {
 				node := episodes[i]

@@ -250,39 +250,52 @@ func (b *browseState) closePage() {
 	b.remote, b.logs, b.settings = nil, nil, nil
 }
 
-// savedSelection captures the identity of the currently selected media item so
-// navigation can be restored after a library refresh.
+// savedSelection captures the browse position by stable identity, so a library
+// refresh can restore it in a rebuilt tree.
 type savedSelection struct {
-	section   Section
+	section Section
+	home    bool // on the Movies/Shows chooser
+	cursor  int
+	// prefix spells the current node and target the selected row, as
+	// accumulated labels (getCurrentPath).
+	prefix, target string
+	// mediaID is set when the selected row is a title.
 	mediaType MediaKind
 	mediaID   string
 }
 
-// captureSelection records what is currently selected, or returns nil if
-// nothing meaningful is selected (e.g. browsing prefix nodes or at root).
+// captureSelection records the current browse position.
 func (a *App) captureSelection() *savedSelection {
-	media := a.selectedBrowseMedia()
-	if media == nil {
-		return nil
+	nav := a.browse.nav
+	sel := &savedSelection{section: nav.section, home: nav.isAtRoot(), cursor: nav.cursor, prefix: nav.getCurrentPath()}
+	if child := nav.getSelectedChild(); child != nil {
+		sel.target = sel.prefix + child.Label
+		if media := a.mediaForNode(child); child.IsTerminal && media != nil {
+			sel.mediaType, sel.mediaID = media.Type, media.ID
+		}
 	}
-	return &savedSelection{
-		section:   a.browse.nav.section,
-		mediaType: media.Type,
-		mediaID:   media.ID,
-	}
+	return sel
 }
 
-// restoreSelection navigates to the previously captured selection in the
-// freshly applied library snapshot. Falls back to root if the item was removed.
+// restoreSelection rebuilds the captured position in the freshly applied
+// library snapshot: the same title wherever it moved, else the nearest row
+// (restorePath).
 func (a *App) restoreSelection(sel *savedSelection) {
-	if sel == nil {
+	nav := newNavigationState()
+	a.browse.nav = nav
+	nav.section = sel.section
+	root := a.sectionRoot(sel.section)
+	if sel.home || root == nil {
+		nav.returnToHome()
+		if sel.home {
+			nav.cursor = sel.cursor
+		}
 		return
 	}
-
-	a.browse.nav.section = sel.section
-	if !a.browse.nav.navigateToMedia(a.sectionRoot(sel.section), sel.mediaType, sel.mediaID) {
-		a.browse.nav = newNavigationState()
+	if sel.mediaID != "" && nav.navigateToMedia(root, sel.mediaType, sel.mediaID) {
+		return
 	}
+	nav.restorePath(root, sel.prefix, sel.target, sel.cursor)
 }
 
 func (a *App) sectionRoot(section Section) *RadixNode {

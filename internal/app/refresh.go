@@ -152,6 +152,6 @@ func (a *App) applyRefreshResult(snapshot LibrarySnapshot) {
 	a.images.reset()
 	a.thumbs.reset()
 	a.backdrops.reset()
-	a.detail = nil
+	a.refreshDetail()
 	a.restoreSelection(sel)
 }

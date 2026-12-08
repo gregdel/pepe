@@ -1,5 +1,7 @@
 package app
 
+import "strings"
+
 // Section represents which main section we're in
 type Section int
 
@@ -167,4 +169,79 @@ func (n *NavigationState) navigateToMedia(root *RadixNode, mediaType MediaKind, 
 	n.path = path
 	n.cursor = cursor
 	return true
+}
+
+// restorePath rebuilds a position in a tree that changed: it walks down the
+// groups spelling prefix and selects the row spelling target. When the current
+// group no longer exists, it stops at the deepest one left and selects the row
+// sharing the longest prefix with target. A target group reduced to one title
+// selects that title, and a target group split by a new sibling selects its
+// shorter spelling. When only target is gone, it keeps cursor, clamped, so
+// the selection lands on a neighbour.
+func (n *NavigationState) restorePath(root *RadixNode, prefix, target string, cursor int) {
+	n.path = []*RadixNode{root}
+	n.cursor = 0
+	node, spelled := root, ""
+	for spelled != prefix {
+		next := groupToward(node, spelled, prefix)
+		if next == nil {
+			break
+		}
+		node, spelled = next, spelled+next.Label
+		n.path = append(n.path, node)
+	}
+	if target != "" {
+		collapsed, split := -1, -1
+		for i, child := range node.Children {
+			row := spelled + child.Label
+			if row == target {
+				n.cursor = i
+				return
+			}
+			if collapsed < 0 && len(target) > len(spelled) && strings.HasPrefix(row, target) {
+				collapsed = i
+			}
+			// A sibling added since split the target group, spelling it shorter.
+			if split < 0 && !child.IsTerminal && child.Label != "" && strings.HasPrefix(target, row) {
+				split = i
+			}
+		}
+		if collapsed >= 0 {
+			n.cursor = collapsed
+			return
+		}
+		if split >= 0 {
+			n.cursor = split
+			return
+		}
+	}
+	if spelled == prefix {
+		n.cursor = max(0, min(cursor, len(node.Children)-1))
+		return
+	}
+	best := 0
+	for i, child := range node.Children {
+		// An empty label is the group's own title, not a way towards target.
+		if shared := commonPrefixLen(spelled+child.Label, target); child.Label != "" && shared > best {
+			best, n.cursor = shared, i
+		}
+	}
+}
+
+// groupToward returns the child group of node, spelled so far, on the way to s.
+func groupToward(node *RadixNode, spelled, s string) *RadixNode {
+	for _, child := range node.Children {
+		if !child.IsTerminal && child.Label != "" && strings.HasPrefix(s, spelled+child.Label) {
+			return child
+		}
+	}
+	return nil
+}
+
+func commonPrefixLen(a, b string) int {
+	n := 0
+	for n < len(a) && n < len(b) && a[n] == b[n] {
+		n++
+	}
+	return n
 }

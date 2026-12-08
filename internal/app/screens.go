@@ -45,6 +45,7 @@ type showPage struct {
 	showID  string
 	title   string
 	seasons []*DynamicNode
+	version int // counts reseats, so refreshed lists snap (showMotionKey)
 
 	seasonCursor int
 	epCursor     int
@@ -88,6 +89,34 @@ func (s *showPage) switchSeason(delta int) {
 	if next != s.seasonCursor {
 		s.seasonCursor = next
 		s.epCursor = 0
+	}
+}
+
+// reseat replaces the seasons with refreshed ones, keeping the selected season
+// and episode by number; when they are gone, the cursors keep their position,
+// clamped, so the selection lands on a neighbour.
+func (s *showPage) reseat(seasons []*DynamicNode) {
+	season, episode := s.currentSeason(), s.currentEpisode()
+	s.seasons = seasons
+	s.version++
+	s.seasonCursor = max(0, min(s.seasonCursor, len(seasons)-1))
+	if season != nil {
+		for i, node := range seasons {
+			if node.Label == season.Label {
+				s.seasonCursor = i
+				break
+			}
+		}
+	}
+	episodes := s.seasons[s.seasonCursor].Children
+	s.epCursor = max(0, min(s.epCursor, len(episodes)-1))
+	if episode != nil && episode.Episode != nil {
+		for i, node := range episodes {
+			if node.Episode != nil && node.Episode.Season == episode.Episode.Season && node.Episode.Episode == episode.Episode.Episode {
+				s.epCursor = i
+				break
+			}
+		}
 	}
 }
 
@@ -217,6 +246,32 @@ func (a *App) pushShowDetail(media *MediaItem) {
 			epList:       layout.List{Axis: layout.Vertical},
 			infoList:     layout.List{Axis: layout.Vertical},
 		},
+	}
+}
+
+// refreshDetail moves the open detail page to the refreshed library: a show
+// page rebuilds its seasons and keeps its focus (reseat). It closes when the
+// title, or every episode of a show, is gone.
+func (a *App) refreshDetail() {
+	d := a.detail
+	if d == nil {
+		return
+	}
+	switch d.kind {
+	case detailMovie:
+		if _, ok := a.client.getMovie(d.movieID); !ok {
+			a.detail = nil
+		}
+	case detailShow:
+		var seasons []*DynamicNode
+		if show, ok := a.client.getShow(d.show.showID); ok {
+			seasons = createSeasonNodes(show)
+		}
+		if len(seasons) == 0 {
+			a.detail = nil
+			return
+		}
+		d.show.reseat(seasons)
 	}
 }
 

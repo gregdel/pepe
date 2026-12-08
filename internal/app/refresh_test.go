@@ -149,8 +149,8 @@ func TestSSEDuringRefreshCoalescesAndFollowsUpAfterFailure(t *testing.T) {
 			close(secondRelease)
 			waitFor(t, func() bool { return len(a.refreshDone) == 1 })
 			a.drainRefresh()
-			if a.detail != nil {
-				t.Fatal("successful refresh should retain existing detail-dismissal behavior")
+			if a.detail == nil || a.detail.movieID != "tt100" {
+				t.Fatal("successful refresh closed the detail page of a title still in the library")
 			}
 			selected := a.browse.nav.getSelectedChild()
 			if selected == nil || selected.Media == nil || selected.Media.ID != "tt100" {
@@ -364,7 +364,7 @@ func TestHTTPRefreshFailurePreservesCatalogAndUI(t *testing.T) {
 			}
 			a.refreshDone <- result
 			a.drainRefresh()
-			if a.refreshing || a.refreshError != nil || a.detail != nil || a.selectedBrowseMedia() == nil || a.selectedBrowseMedia().Title != "Revised" {
+			if a.refreshing || a.refreshError != nil || a.detail != detail || a.selectedBrowseMedia() == nil || a.selectedBrowseMedia().Title != "Revised" {
 				t.Fatal("successful retry did not apply the new catalog and restore selection")
 			}
 			if show, ok := client.getShow("tt201"); !ok || show.Title != "New Show" {
