@@ -224,13 +224,6 @@ func (a *App) activeSettings() *settingsForm {
 	return nil
 }
 
-// settingsEditing reports whether a text field owns the keyboard, so typed
-// letters must not reach the global key bindings.
-func (a *App) settingsEditing() bool {
-	form := a.activeSettings()
-	return form != nil && form.editing >= 0
-}
-
 // openSettings shows the Settings rail page, restoring unsaved edits from when
 // it was last closed; otherwise it reads the file again.
 func (a *App) openSettings() {

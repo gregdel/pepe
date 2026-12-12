@@ -3,7 +3,6 @@ package app
 import (
 	"log"
 	"sort"
-	"strings"
 )
 
 // RadixNode represents a node in the compressed radix tree
@@ -196,68 +195,7 @@ func orderChildren(node *RadixNode) {
 	}
 }
 
-// Lookup performs exact string lookup and returns the terminal node or nil
-func (t *RadixTree) Lookup(s string) *RadixNode {
-	if t.root == nil {
-		return nil
-	}
-
-	return lookupHelper(t.root, s)
-}
-
-func lookupHelper(node *RadixNode, remaining string) *RadixNode {
-	// Check if label matches prefix of remaining string
-	if !strings.HasPrefix(remaining, node.Label) {
-		return nil
-	}
-
-	remaining = remaining[len(node.Label):]
-
-	// If nothing remains and this is terminal, found it
-	if remaining == "" {
-		if node.IsTerminal {
-			return node
-		}
-		// Listing trees move a prefix terminal to an empty-edge leaf.
-		for _, child := range node.Children {
-			if child.Label == "" && child.IsTerminal {
-				return child
-			}
-		}
-		return nil
-	}
-
-	// Search children
-	for _, child := range node.Children {
-		if child.Label != "" && strings.HasPrefix(remaining, child.Label) {
-			return lookupHelper(child, remaining)
-		}
-	}
-
-	return nil
-}
-
 // Root returns the root node of the tree
 func (t *RadixTree) Root() *RadixNode {
 	return t.root
-}
-
-// walkTree recursively walks the tree and collects all terminal strings
-func walkTree(node *RadixNode, result *[]string) {
-	if node.IsTerminal {
-		*result = append(*result, node.FullString)
-	}
-
-	for _, child := range node.Children {
-		walkTree(child, result)
-	}
-}
-
-// AllStrings returns all terminal strings in the tree
-func (t *RadixTree) AllStrings() []string {
-	result := []string{}
-	if t.root != nil {
-		walkTree(t.root, &result)
-	}
-	return result
 }

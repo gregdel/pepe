@@ -363,3 +363,10 @@ func TestHeadlessSettingsKeepUnsavedEditsWhenLeaving(t *testing.T) {
 		t.Fatalf("clean form was not read again: %q", got)
 	}
 }
+
+// settingsEditing reports whether a text field owns the keyboard, so typed
+// letters must not reach the global key bindings.
+func (a *App) settingsEditing() bool {
+	form := a.activeSettings()
+	return form != nil && form.editing >= 0
+}
