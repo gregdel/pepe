@@ -1,5 +1,124 @@
 package app
 
+import "gioui.org/widget"
+
+type ListingMode int
+
+const (
+	ListingModeDateAdded ListingMode = iota // the default listing
+	ListingModeTitle
+	listingModeCount
+)
+
+type browseFocus int
+
+const (
+	browseFocusContent browseFocus = iota
+	browseFocusModeRail
+)
+
+type libraryView struct {
+	LibrarySnapshot
+	mode ListingMode
+}
+
+type browseState struct {
+	library  libraryView
+	nav      *NavigationState
+	focus    browseFocus
+	backdrop backdropState
+	// previewTextTop is where the terminal preview's text starts, set while
+	// laying it out; -1 without one.
+	previewTextTop int
+	// selectionReach is how far past the nav list's right edge the backdrop
+	// veil clears, set by layoutCatalog: the selection fades out there too.
+	selectionReach int
+	navMotion      listMotion
+	railMotion     listMotion
+	// Rail pages replace the catalog without changing its listing or navigation.
+	remote   *webRemotePage
+	logs     *logsPage
+	settings *settingsForm
+	// settingsDraft keeps a closed Settings page with unsaved changes, so
+	// leaving it (Esc, Home, the mode rail) does not lose the edits.
+	settingsDraft *settingsForm
+}
+
+func (b *browseState) onPage() bool { return b.remote != nil || b.logs != nil || b.settings != nil }
+
+func (b *browseState) closePage() {
+	if form := b.settings; form != nil {
+		form.commitEdit()
+		b.settingsDraft = nil
+		if form.dirty() {
+			b.settingsDraft = form
+		}
+	}
+	b.remote, b.logs, b.settings = nil, nil, nil
+}
+
+func (a *App) sectionRoot(section Section) *RadixNode {
+	if section == SectionShows {
+		return a.browse.library.showRadix.Root()
+	}
+	return a.browse.library.movieRadix.Root()
+}
+
+func (a *App) mediaForNode(node *RadixNode) *MediaItem {
+	if node == nil {
+		return nil
+	}
+	if node.Media != nil {
+		return node.Media
+	}
+	return a.browse.library.titleToMedia[node.FullString]
+}
+
+func (a *App) selectedBrowseMedia() *MediaItem {
+	if a.browse.nav.isAtRoot() {
+		return nil
+	}
+	child := a.browse.nav.getSelectedChild()
+	if child == nil || !child.IsTerminal {
+		return nil
+	}
+	return a.mediaForNode(child)
+}
+
+func (a *App) applyLibrarySnapshot(snapshot LibrarySnapshot) {
+	a.browse.library.LibrarySnapshot = snapshot
+	a.clickables = make(map[string]*widget.Clickable)
+}
+
+func (a *App) snapshotForMode(mode ListingMode) LibrarySnapshot {
+	if mode == ListingModeDateAdded {
+		if a.dateAddedSnapshot == nil {
+			snapshot := a.client.snapshotFor(dateAddedListingBuilder{})
+			a.dateAddedSnapshot = &snapshot
+		}
+		return *a.dateAddedSnapshot
+	}
+	return a.client.getSnapshot()
+}
+
+func (a *App) applyListingMode(mode ListingMode) {
+	a.browse.closePage()
+	wasAtRoot := a.browse.nav.isAtRoot()
+	section := a.browse.nav.section
+	homeCursor := a.browse.nav.cursor
+
+	snapshot := a.snapshotForMode(mode)
+	a.applyLibrarySnapshot(snapshot)
+	a.browse.library.mode = mode
+	a.browse.nav = newNavigationState()
+	if wasAtRoot {
+		a.browse.nav.cursor = homeCursor
+	} else {
+		a.browse.nav.resetToSection(section, a.sectionRoot(section))
+	}
+	a.detail = nil
+}
+
 // Browse navigation keeps directional traversal and mode selection separate
 // from Gio event delivery.
 func (a *App) navigateVertical(delta int) {

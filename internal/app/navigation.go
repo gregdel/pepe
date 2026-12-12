@@ -2,6 +2,54 @@ package app
 
 import "strings"
 
+// savedSelection captures the browse position by stable identity, so a library
+// refresh can restore it in a rebuilt tree.
+type savedSelection struct {
+	section Section
+	home    bool // on the Movies/Shows chooser
+	cursor  int
+	// prefix spells the current node and target the selected row, as
+	// accumulated labels (getCurrentPath).
+	prefix, target string
+	// mediaID is set when the selected row is a title.
+	mediaType MediaKind
+	mediaID   string
+}
+
+// captureSelection records the current browse position.
+func (a *App) captureSelection() *savedSelection {
+	nav := a.browse.nav
+	sel := &savedSelection{section: nav.section, home: nav.isAtRoot(), cursor: nav.cursor, prefix: nav.getCurrentPath()}
+	if child := nav.getSelectedChild(); child != nil {
+		sel.target = sel.prefix + child.Label
+		if media := a.mediaForNode(child); child.IsTerminal && media != nil {
+			sel.mediaType, sel.mediaID = media.Type, media.ID
+		}
+	}
+	return sel
+}
+
+// restoreSelection rebuilds the captured position in the freshly applied
+// library snapshot: the same title wherever it moved, else the nearest row
+// (restorePath).
+func (a *App) restoreSelection(sel *savedSelection) {
+	nav := newNavigationState()
+	a.browse.nav = nav
+	nav.section = sel.section
+	root := a.sectionRoot(sel.section)
+	if sel.home || root == nil {
+		nav.returnToHome()
+		if sel.home {
+			nav.cursor = sel.cursor
+		}
+		return
+	}
+	if sel.mediaID != "" && nav.navigateToMedia(root, sel.mediaType, sel.mediaID) {
+		return
+	}
+	nav.restorePath(root, sel.prefix, sel.target, sel.cursor)
+}
+
 // Section represents which main section we're in
 type Section int
 

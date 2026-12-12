@@ -19,6 +19,38 @@ import (
 
 const subtitleDoneDuration = 1500 * time.Millisecond
 
+type SubtitlePopupState int
+
+const (
+	SubtitlePopupLoading SubtitlePopupState = iota
+	SubtitlePopupReady
+	SubtitlePopupDownloading
+	SubtitlePopupDone
+	SubtitlePopupError
+)
+
+type subPopupListResult struct {
+	entries []*polochon.SubtitleEntry
+	err     error
+}
+
+type subPopupDownloadResult struct{ err error }
+
+// SubtitlePopup holds all state for the subtitle search overlay.
+type SubtitlePopup struct {
+	video        polochon.Video
+	lang         polochon.Language
+	state        SubtitlePopupState
+	entries      []*polochon.SubtitleEntry
+	cursor       int
+	errMsg       string
+	doneAt       time.Time
+	list         layout.List
+	motion       listMotion
+	resultCh     chan subPopupListResult
+	downloadDone chan subPopupDownloadResult
+}
+
 // ── Subtitle popup ────────────────────────────────────────────────────────────
 
 // currentVideo returns the polochon.Video for the currently highlighted item, or nil.
