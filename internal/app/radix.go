@@ -27,39 +27,22 @@ type buildNode struct {
 	fullString string
 }
 
-func newBuildNode() *buildNode {
-	return &buildNode{}
+// NewRadixTree constructs a compressed radix tree from a set of strings.
+func NewRadixTree(strings []string) *RadixTree {
+	tree := unsortedRadixTree(strings)
+	orderChildren(tree.root)
+	return tree
 }
 
-// NewRadixTree constructs a compressed radix tree from a set of strings
-func NewRadixTree(strings []string) *RadixTree {
-	// Remove duplicates and empty strings
-	uniqueStrings := deduplicateStrings(strings)
-
-	// Build uncompressed trie
-	trieRoot := buildUncompressedTrie(uniqueStrings)
-
-	// Convert to compressed radix tree
-	radixRoot := &RadixNode{
-		Label:    "",
-		Children: []*RadixNode{},
+// Listings add empty-edge leaves before ordering the tree.
+func unsortedRadixTree(strings []string) *RadixTree {
+	trie := buildUncompressedTrie(deduplicateStrings(strings))
+	root := &RadixNode{Children: make([]*RadixNode, 0, len(trie.children))}
+	for char, child := range trie.children {
+		root.Children = append(root.Children, compressNode(child, string(char)))
 	}
-
-	// Convert children
-	for char, child := range trieRoot.children {
-		radixChild := compressNode(child, string(char))
-		if radixChild != nil {
-			radixRoot.Children = append(radixRoot.Children, radixChild)
-		}
-	}
-
-	// Compute subtree counts
-	computeSubtreeCounts(radixRoot)
-
-	// Order children by subtree count
-	orderChildren(radixRoot)
-
-	return &RadixTree{root: radixRoot}
+	computeSubtreeCounts(root)
+	return &RadixTree{root: root}
 }
 
 // deduplicateStrings removes duplicates and empty strings
@@ -79,7 +62,7 @@ func deduplicateStrings(strings []string) []string {
 
 // buildUncompressedTrie creates an uncompressed trie from strings
 func buildUncompressedTrie(strings []string) *buildNode {
-	root := newBuildNode()
+	root := &buildNode{}
 
 	for _, s := range strings {
 		node := root
@@ -88,7 +71,7 @@ func buildUncompressedTrie(strings []string) *buildNode {
 				node.children = make(map[rune]*buildNode)
 			}
 			if node.children[char] == nil {
-				node.children[char] = newBuildNode()
+				node.children[char] = &buildNode{}
 			}
 			node = node.children[char]
 		}
@@ -101,44 +84,21 @@ func buildUncompressedTrie(strings []string) *buildNode {
 
 // compressNode recursively compresses a trie node into a radix node
 func compressNode(node *buildNode, label string) *RadixNode {
-	if node == nil {
-		return nil
+	for len(node.children) == 1 && !node.terminal {
+		for char, child := range node.children {
+			label += string(char)
+			node = child
+		}
 	}
 
 	radixNode := &RadixNode{
 		Label:      label,
 		IsTerminal: node.terminal,
 		FullString: node.fullString,
-		Children:   []*RadixNode{},
+		Children:   make([]*RadixNode, 0, len(node.children)),
 	}
-
-	// If this node has exactly one child and is not terminal, compress
-	for len(node.children) == 1 && !node.terminal {
-		// Get the single child
-		var childChar rune
-		var childNode *buildNode
-		for c, n := range node.children {
-			childChar = c
-			childNode = n
-			break
-		}
-
-		// Merge into current label
-		label = label + string(childChar)
-		node = childNode
-
-		// Update node state
-		radixNode.Label = label
-		radixNode.IsTerminal = node.terminal
-		radixNode.FullString = node.fullString
-	}
-
-	// Process children
 	for char, child := range node.children {
-		childRadix := compressNode(child, string(char))
-		if childRadix != nil {
-			radixNode.Children = append(radixNode.Children, childRadix)
-		}
+		radixNode.Children = append(radixNode.Children, compressNode(child, string(char)))
 	}
 
 	return radixNode

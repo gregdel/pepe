@@ -117,7 +117,7 @@ func (radixListingBuilder) build(items []*listingItem) mediaListing {
 		}
 	}
 
-	tree := NewRadixTree(titles)
+	tree := unsortedRadixTree(titles)
 	normalizeListingTree(tree.Root(), titleToMedia)
 	orderChildren(tree.Root())
 
