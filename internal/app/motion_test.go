@@ -151,7 +151,7 @@ func TestNavListScrollGlides(t *testing.T) {
 	top := func() int { return a.leftList.Position.First*row + a.leftList.Position.Offset }
 	startTop := top()
 
-	a.navigateDown()
+	a.navigateVertical(1)
 	if !layoutNavFrame(a, now) {
 		t.Fatal("Down in the middle of the list did not animate")
 	}
@@ -193,7 +193,7 @@ func TestNavListHighlightGlidesAtTop(t *testing.T) {
 	a := motionListApp(t)
 	now := settleNav(t, a, time.Unix(1_700_000_000, 0))
 	m := &a.browse.navMotion
-	a.navigateDown()
+	a.navigateVertical(1)
 	layoutNavFrame(a, now)
 	if a.leftList.Position.First != 0 || a.leftList.Position.Offset != 0 {
 		t.Fatalf("near the top the list scrolled: %+v", a.leftList.Position)
@@ -222,7 +222,7 @@ func TestNavListHeldKeyLagIsBounded(t *testing.T) {
 	now = settleNav(t, a, now.Add(time.Second))
 	m := &a.browse.navMotion
 	for i := range 10 {
-		a.navigateDown()
+		a.navigateVertical(1)
 		layoutNavFrame(a, now.Add(time.Duration(i)*time.Millisecond))
 		if limit := 1.5 * float32(m.prevHeights[a.browse.nav.cursor]); m.scroll.pos > limit {
 			t.Fatalf("press %d: scroll lag %v exceeds %v", i, m.scroll.pos, limit)
@@ -232,7 +232,7 @@ func TestNavListHeldKeyLagIsBounded(t *testing.T) {
 
 func TestNavListSnaps(t *testing.T) {
 	for name, move := range map[string]func(a *App){
-		"wrap":     func(a *App) { a.navigateUp() },
+		"wrap":     func(a *App) { a.navigateVertical(-1) },
 		"drill in": func(a *App) { a.navigateLeft(); a.navigateForward() },
 		"listing":  func(a *App) { a.applyListingMode(ListingModeDateAdded) },
 	} {
@@ -349,7 +349,7 @@ func TestModeRailFocusGlides(t *testing.T) {
 		now = now.Add(16 * time.Millisecond)
 	}
 	rail(now)
-	a.navigateDown()
+	a.navigateVertical(1)
 	if !rail(now) {
 		t.Fatal("moving on the rail did not animate")
 	}

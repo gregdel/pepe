@@ -35,7 +35,7 @@ func TestModeRailAppliesImmediately(t *testing.T) {
 	if a.browse.focus != browseFocusModeRail {
 		t.Fatal("Left from Home did not focus the mode rail")
 	}
-	a.navigateUp()
+	a.navigateVertical(-1)
 	if a.browse.library.mode != ListingModeDateAdded || a.browse.focus != browseFocusModeRail {
 		t.Errorf("Up = (mode %v, focus %v), want Date added with rail focus", a.browse.library.mode, a.browse.focus)
 	}
@@ -68,7 +68,7 @@ func TestRemoteFlowAppliesDateModeAndReentersSection(t *testing.T) {
 	if a.browse.focus != browseFocusModeRail {
 		t.Fatal("second Left from Home did not focus the mode rail")
 	}
-	a.navigateUp()
+	a.navigateVertical(-1)
 
 	if a.browse.library.mode != ListingModeDateAdded || a.browse.focus != browseFocusModeRail {
 		t.Errorf("mode after Up = %v with focus %v, want Date added with rail focus", a.browse.library.mode, a.browse.focus)
@@ -90,7 +90,7 @@ func TestChangingModeFromHomePreservesSelectedSection(t *testing.T) {
 	a := newModeTestApp(nil, nil)
 	a.browse.nav.cursor = int(SectionShows)
 	a.navigateLeft()
-	a.navigateUp()
+	a.navigateVertical(-1)
 
 	a.navigateRight()
 
@@ -105,7 +105,7 @@ func TestChangingModeFromHomePreservesSelectedSection(t *testing.T) {
 func TestModeRailExitKeepsActiveListing(t *testing.T) {
 	a := newModeTestApp(nil, nil)
 	a.navigateLeft()
-	a.navigateUp()
+	a.navigateVertical(-1)
 	a.navigateRight()
 
 	if a.browse.library.mode != ListingModeDateAdded {

@@ -120,11 +120,27 @@ func (a *App) dispatchAction(action inputAction) {
 		a.handlePopupAction(action)
 		return
 	}
-	if a.detail != nil {
-		a.handleDetailAction(action)
+	if form := a.activeSettings(); form != nil && a.settingsAction(form, action) {
 		return
 	}
-	a.handleBrowseAction(action)
+	switch action {
+	case actionHome:
+		a.navigateHome()
+	case actionSubtitles:
+		a.openSubtitlePopup()
+	case actionToggleWatched:
+		a.toggleWatched()
+	case actionQuit:
+		if a.closeWindow != nil {
+			a.closeWindow()
+		}
+	default:
+		if a.detail != nil {
+			a.handleDetailAction(action)
+		} else {
+			a.handleBrowseAction(action)
+		}
+	}
 }
 
 func (a *App) handlePopupAction(action inputAction) {
@@ -145,34 +161,21 @@ func (a *App) handlePopupAction(action inputAction) {
 }
 
 func (a *App) handleBrowseAction(action inputAction) {
-	if form := a.activeSettings(); form != nil && a.settingsAction(form, action) {
-		return
-	}
 	switch action {
 	case actionUp:
-		a.navigateUp()
+		a.navigateVertical(-1)
 	case actionDown:
-		a.navigateDown()
+		a.navigateVertical(1)
 	case actionLeft:
 		a.navigateLeft()
 	case actionBack:
 		a.navigateEscape()
-	case actionHome:
-		a.navigateHome()
 	case actionRight, actionActivate:
 		a.navigateRight()
 	case actionToggleSection:
 		a.toggleSection()
 	case actionRefresh:
 		a.startRefresh()
-	case actionSubtitles:
-		a.openSubtitlePopup()
-	case actionToggleWatched:
-		a.toggleWatched()
-	case actionQuit:
-		if a.closeWindow != nil {
-			a.closeWindow()
-		}
 	}
 }
 
@@ -188,20 +191,10 @@ func (a *App) handleDetailAction(action inputAction) {
 		a.launchMovie(&MediaItem{ID: detail.movieID, Title: detail.movieTitle, Type: mediaKindMovie})
 	case actionLeft, actionBack:
 		a.popDetail()
-	case actionHome:
-		a.navigateHome()
 	case actionUp:
 		a.scrollDetail(-1)
 	case actionDown:
 		a.scrollDetail(1)
-	case actionSubtitles:
-		a.openSubtitlePopup()
-	case actionToggleWatched:
-		a.toggleWatched()
-	case actionQuit:
-		if a.closeWindow != nil {
-			a.closeWindow()
-		}
 	}
 }
 
@@ -213,8 +206,6 @@ func (a *App) handleShowAction(action inputAction, show *showPage) {
 		show.down()
 	case actionBack:
 		a.popDetail()
-	case actionHome:
-		a.navigateHome()
 	case actionLeft:
 		// Left and Right change season from the tabs and the episodes alike;
 		// Left leaves the page from the first season.
@@ -232,14 +223,6 @@ func (a *App) handleShowAction(action inputAction, show *showPage) {
 		}
 		if episode := show.currentEpisode(); episode != nil {
 			a.launchEpisode(episode)
-		}
-	case actionSubtitles:
-		a.openSubtitlePopup()
-	case actionToggleWatched:
-		a.toggleWatched()
-	case actionQuit:
-		if a.closeWindow != nil {
-			a.closeWindow()
 		}
 	}
 }

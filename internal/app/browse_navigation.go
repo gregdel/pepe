@@ -2,46 +2,23 @@ package app
 
 // Browse navigation keeps directional traversal and mode selection separate
 // from Gio event delivery.
-func (a *App) navigateUp() {
-	if a.browse.focus == browseFocusModeRail {
-		a.selectRailOption((a.railOption() + railEntryCount - 1) % railEntryCount)
-		a.browse.focus = browseFocusModeRail
-		return
+func (a *App) navigateVertical(delta int) {
+	b := &a.browse
+	switch {
+	case b.focus == browseFocusModeRail:
+		a.selectRailOption((a.railOption() + railEntryCount + railEntry(delta)) % railEntryCount)
+		b.focus = browseFocusModeRail
+	case b.remote != nil:
+		b.remote.move(delta)
+	case b.logs != nil:
+		b.logs.scroll(delta)
+	case b.nav.isAtRoot():
+		b.nav.cursor = 1 - b.nav.cursor
+	case delta < 0:
+		b.nav.moveCursorUp(b.nav.getChildrenCount())
+	default:
+		b.nav.moveCursorDown(b.nav.getChildrenCount())
 	}
-	if a.browse.remote != nil {
-		a.browse.remote.move(-1)
-		return
-	}
-	if a.browse.logs != nil {
-		a.browse.logs.scroll(-1)
-		return
-	}
-	if a.browse.nav.isAtRoot() {
-		a.browse.nav.cursor = 1 - a.browse.nav.cursor
-		return
-	}
-	a.browse.nav.moveCursorUp(a.browse.nav.getChildrenCount())
-}
-
-func (a *App) navigateDown() {
-	if a.browse.focus == browseFocusModeRail {
-		a.selectRailOption((a.railOption() + 1) % railEntryCount)
-		a.browse.focus = browseFocusModeRail
-		return
-	}
-	if a.browse.remote != nil {
-		a.browse.remote.move(1)
-		return
-	}
-	if a.browse.logs != nil {
-		a.browse.logs.scroll(1)
-		return
-	}
-	if a.browse.nav.isAtRoot() {
-		a.browse.nav.cursor = 1 - a.browse.nav.cursor
-		return
-	}
-	a.browse.nav.moveCursorDown(a.browse.nav.getChildrenCount())
 }
 
 func (a *App) navigateLeft() {

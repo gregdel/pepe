@@ -50,7 +50,7 @@ func TestWebRemoteNavigationPreservesListing(t *testing.T) {
 	a.browse.nav.resetToSection(SectionShows, a.sectionRoot(SectionShows))
 	nav, snapshot := a.browse.nav, a.browse.library.showRadix
 	a.browse.focus = browseFocusModeRail
-	a.navigateDown()
+	a.navigateVertical(1)
 	if a.browse.remote == nil || a.browse.library.mode != ListingModeTitle || a.browse.nav != nav || a.browse.library.showRadix != snapshot {
 		t.Fatal("opening remote changed the catalog or navigation")
 	}
@@ -71,25 +71,25 @@ func TestWebRemoteNavigationPreservesListing(t *testing.T) {
 	if a.browse.remote != nil || a.browse.nav != nav || a.railOption() != railSmartList {
 		t.Fatal("Back did not restore the existing listing")
 	}
-	a.navigateUp()
+	a.navigateVertical(-1)
 	if a.railOption() != railLastAdded {
 		t.Fatal("Up from Smart list did not select Last added")
 	}
-	a.navigateUp()
+	a.navigateVertical(-1)
 	if a.browse.settings == nil || a.browse.remote != nil {
 		t.Fatal("Up from Last added did not wrap to Settings")
 	}
-	a.navigateUp()
+	a.navigateVertical(-1)
 	if a.browse.logs == nil || a.browse.settings != nil {
 		t.Fatal("Up from Settings did not select Logs")
 	}
-	a.navigateUp()
+	a.navigateVertical(-1)
 	if a.browse.remote == nil || a.browse.logs != nil {
 		t.Fatal("Up from Logs did not select Web remote")
 	}
-	a.navigateDown()
-	a.navigateDown()
-	a.navigateDown()
+	a.navigateVertical(1)
+	a.navigateVertical(1)
+	a.navigateVertical(1)
 	if a.railOption() != railLastAdded || a.browse.onPage() {
 		t.Fatal("Down from Settings did not wrap to Last added")
 	}
