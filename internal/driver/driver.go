@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"image"
 	"image/png"
-	"io"
 	"os"
 	"path/filepath"
 	"time"
@@ -441,36 +440,17 @@ type ScreenshotOptions struct {
 }
 
 func (d *Driver) Screenshot(path string) error {
-	_, err := d.saveScreenshot(path, os.O_TRUNC, ScreenshotOptions{})
-	return err
-}
-
-// CreateScreenshot is like Screenshot but never replaces an existing name,
-// including a symlink; it then returns an error matching os.ErrExist. It
-// returns the written image size, which opts can make differ from Size.
-func (d *Driver) CreateScreenshot(path string, opts ScreenshotOptions) (image.Point, error) {
-	return d.saveScreenshot(path, os.O_EXCL, opts)
-}
-
-// saveScreenshot renders a frame, then writes it as a PNG to path, opened with
-// os.O_WRONLY|os.O_CREATE|mode. Rendering first leaves an existing file
-// untouched when it fails; a failed write removes the file again.
-func (d *Driver) saveScreenshot(path string, mode int, opts ScreenshotOptions) (image.Point, error) {
 	if path == "" {
-		return image.Point{}, errors.New("screenshot path is required")
+		return errors.New("screenshot path is required")
 	}
-	img, err := d.Capture(opts)
+	img, err := d.Capture(ScreenshotOptions{})
 	if err != nil {
-		return image.Point{}, err
+		return err
 	}
-	if err := savePNG(path, mode, img); err != nil {
-		return image.Point{}, err
-	}
-	return img.Bounds().Size(), nil
+	return savePNG(path, os.O_TRUNC, img)
 }
 
-// CreatePNG writes img as a PNG to a new file at path, like CreateScreenshot
-// does with a frame from Capture. It returns an error matching os.ErrExist
+// CreatePNG writes img to a new file at path. It returns an error matching os.ErrExist
 // when the name exists, so a caller can retry another name without capturing
 // again.
 func CreatePNG(path string, img image.Image) error {
@@ -498,18 +478,6 @@ func savePNG(path string, mode int, img image.Image) error {
 	if err := file.Close(); err != nil {
 		_ = os.Remove(path)
 		return fmt.Errorf("close screenshot: %w", err)
-	}
-	return nil
-}
-
-// WriteScreenshot renders the current frame and writes it to w as a PNG.
-func (d *Driver) WriteScreenshot(w io.Writer, opts ScreenshotOptions) error {
-	img, err := d.Capture(opts)
-	if err != nil {
-		return err
-	}
-	if err := png.Encode(w, img); err != nil {
-		return fmt.Errorf("encode screenshot: %w", err)
 	}
 	return nil
 }

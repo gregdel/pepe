@@ -592,7 +592,6 @@ func TestScreenshotCropAndScale(t *testing.T) {
 	}
 	defer d.Close()
 
-	dir := t.TempDir()
 	for _, tt := range []struct {
 		opts ScreenshotOptions
 		want image.Point
@@ -603,16 +602,24 @@ func TestScreenshotCropAndScale(t *testing.T) {
 		{ScreenshotOptions{Crop: image.Rect(150, 50, 400, 400)}, image.Pt(50, 50)},
 		{ScreenshotOptions{Crop: image.Rect(0, 0, 100, 50), Scale: 0.5}, image.Pt(50, 25)},
 	} {
-		var buf bytes.Buffer
-		if err := d.WriteScreenshot(&buf, tt.opts); err != nil {
-			t.Fatalf("WriteScreenshot(%+v) = %v", tt.opts, err)
+		img, err := d.Capture(tt.opts)
+		if err != nil {
+			t.Fatalf("Capture(%+v) = %v", tt.opts, err)
 		}
-		config, err := png.DecodeConfig(&buf)
+		path := filepath.Join(t.TempDir(), "shot.png")
+		if err := CreatePNG(path, img); err != nil {
+			t.Fatal(err)
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		config, err := png.DecodeConfig(bytes.NewReader(data))
 		if err != nil {
 			t.Fatal(err)
 		}
 		if got := image.Pt(config.Width, config.Height); got != tt.want {
-			t.Fatalf("WriteScreenshot(%+v) size = %v, want %v", tt.opts, got, tt.want)
+			t.Fatalf("Capture(%+v) size = %v, want %v", tt.opts, got, tt.want)
 		}
 	}
 	for _, opts := range []ScreenshotOptions{
@@ -623,12 +630,8 @@ func TestScreenshotCropAndScale(t *testing.T) {
 		{Crop: image.Rectangle{Min: image.Pt(100, 50), Max: image.Pt(50, 20)}},
 		{Crop: image.Rect(10, 10, 10, 50)},
 	} {
-		path := filepath.Join(dir, "bad.png")
-		if _, err := d.CreateScreenshot(path, opts); err == nil {
-			t.Fatalf("CreateScreenshot(%+v) succeeded", opts)
-		}
-		if _, err := os.Stat(path); !os.IsNotExist(err) {
-			t.Fatalf("CreateScreenshot(%+v) left %s behind: %v", opts, path, err)
+		if _, err := d.Capture(opts); err == nil {
+			t.Fatalf("Capture(%+v) succeeded", opts)
 		}
 	}
 }

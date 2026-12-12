@@ -22,7 +22,7 @@ func TestBuildCallRequest(t *testing.T) {
 		output callOutput
 	}{
 		{[]string{"tree"}, `{"method":"tree"}`, outputJSON},
-		{[]string{"tree", "--compact"}, `{"method":"tree"}`, outputCompactTree},
+		{[]string{"tree", "--compact"}, `{"method":"tree"}`, callOutput{kind: kindCompactTree}},
 		{[]string{"tree", "--all"}, `{"method":"tree"}`, callOutput{kind: kindCompactTree, tree: treeOptions{all: true}}},
 		{[]string{"tree", "--compact", "--selected"}, `{"method":"tree"}`, callOutput{kind: kindCompactTree, tree: treeOptions{selected: true}}},
 		{[]string{"screenshot", "--crop", "0", "10", "400", "300", "--scale", "0.5"}, `{"method":"screenshot","params":{"crop":{"x":0,"y":10,"width":400,"height":300},"scale":0.5}}`, outputScreenshotPath},

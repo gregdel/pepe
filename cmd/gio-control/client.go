@@ -87,7 +87,6 @@ type callOutput struct {
 
 var (
 	outputJSON           = callOutput{kind: kindJSON}
-	outputCompactTree    = callOutput{kind: kindCompactTree}
 	outputScreenshotPath = callOutput{kind: kindScreenshotPath}
 	outputSelection      = callOutput{kind: kindSelection}
 )
