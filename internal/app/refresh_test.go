@@ -416,12 +416,12 @@ func TestInitialLoadFailureRetriesUntilSuccess(t *testing.T) {
 	}
 	a.loadRetryDelay = time.Millisecond
 	a.startWithLoadError(errors.New("initial failure"))
-	if a.refreshError == nil || !a.loadPending || a.loadRetryDue == nil {
-		t.Fatalf("initial state = (%v, %t, retry scheduled %t)", a.refreshError, a.loadPending, a.loadRetryDue != nil)
+	if a.refreshError == nil || a.loadErr == nil || a.loadRetryDue == nil {
+		t.Fatalf("initial state = (%v, %v, retry scheduled %t)", a.refreshError, a.loadErr, a.loadRetryDue != nil)
 	}
 	waitFor(t, func() bool {
 		a.drainChannels()
-		return !a.loadPending
+		return a.loadErr == nil
 	})
 	if got := calls.Load(); got != 3 {
 		t.Fatalf("fetch attempts = %d, want 3", got)
@@ -457,8 +457,8 @@ func TestManualRefreshSuccessCancelsLoadRetry(t *testing.T) {
 		a.drainChannels()
 		return !a.refreshing
 	})
-	if a.loadPending || a.loadRetryDue != nil || a.loadRetryTimer != nil || a.refreshError != nil {
-		t.Fatalf("manual success left retry state = (%t, %t, %v)", a.loadPending, a.loadRetryDue != nil, a.refreshError)
+	if a.loadErr != nil || a.loadRetryDue != nil || a.loadRetryTimer != nil || a.refreshError != nil {
+		t.Fatalf("manual success left retry state = (%v, %t, %v)", a.loadErr, a.loadRetryDue != nil, a.refreshError)
 	}
 }
 
@@ -506,7 +506,7 @@ func TestHeadlessInitialLoadFailureExplainsServer(t *testing.T) {
 	a.startRefresh()
 	waitFor(t, func() bool {
 		a.drainChannels()
-		return !a.loadPending
+		return a.loadErr == nil
 	})
 	if err := d.Frame(); err != nil {
 		t.Fatal(err)

@@ -148,7 +148,6 @@ type App struct {
 	refreshPending   bool
 	refreshError     error
 	refreshDone      chan refreshResult // goroutine → event loop
-	loadPending      bool               // the first library load has not succeeded yet
 	loadErr          error              // last first-load failure; kept while retrying
 	loadRetryDelay   time.Duration
 	loadRetryTimer   *time.Timer

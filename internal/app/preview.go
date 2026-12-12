@@ -50,7 +50,7 @@ func (a *App) previewRoot(gtx C) D {
 		name, count = "Shows", a.browse.library.showCount
 	}
 
-	if a.loadPending && a.loadErr != nil {
+	if a.loadErr != nil {
 		return a.previewLoadError(gtx, name)
 	}
 	return layout.UniformInset(dp32).Layout(gtx, func(gtx C) D {

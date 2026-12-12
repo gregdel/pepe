@@ -365,7 +365,7 @@ func (a *App) layoutHeaderStatus(gtx C) D {
 		parts = append(parts, layout.Rigid(layout.Spacer{Width: dp16}.Layout))
 	} else if a.refreshError != nil {
 		status := "Refresh failed"
-		if a.loadPending {
+		if a.loadErr != nil {
 			status = "Server unreachable · retrying"
 		}
 		parts = append(parts, layout.Rigid(func(gtx C) D {

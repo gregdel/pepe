@@ -53,13 +53,12 @@ func (a *App) drainRefresh() {
 			if a.client != nil && a.client.log != nil {
 				a.client.log.Error("failed to refresh library", "error", result.err)
 			}
-			if a.loadPending {
+			if a.loadErr != nil {
 				a.loadErr = result.err
 				a.scheduleLoadRetry()
 			}
 		} else {
 			a.refreshError = nil
-			a.loadPending = false
 			a.loadErr = nil
 			a.stopLoadRetry()
 			a.applyRefreshResult(result.snapshot)
@@ -81,7 +80,6 @@ func (a *App) drainRefresh() {
 // back would otherwise go unnoticed.
 func (a *App) startWithLoadError(err error) {
 	a.refreshError = err
-	a.loadPending = true
 	a.loadErr = err
 	a.scheduleLoadRetry()
 }
