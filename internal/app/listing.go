@@ -1,6 +1,7 @@
 package app
 
 import (
+	"maps"
 	"sort"
 	"time"
 
@@ -132,9 +133,13 @@ func (dateAddedListingBuilder) build(items []*listingItem) mediaListing {
 		date  time.Time
 	}
 	sortedItems := make([]datedItem, 0, len(items))
+	titleToMedia := make(map[string]*MediaItem, len(items))
 	for _, item := range items {
+		title := formatTitle(item.media.Title, item.media.Year)
+		// Preserve catalog-order collision winners before sorting for display.
+		titleToMedia[title] = item.media
 		sortedItems = append(sortedItems, datedItem{
-			item: item, title: formatTitle(item.media.Title, item.media.Year), date: item.dateAdded(),
+			item: item, title: title, date: item.dateAdded(),
 		})
 	}
 	sort.SliceStable(sortedItems, func(i, j int) bool {
@@ -166,12 +171,6 @@ func (dateAddedListingBuilder) build(items []*listingItem) mediaListing {
 			Media:        entry.item.media,
 			SubtreeCount: 1,
 		})
-	}
-
-	// Preserve catalog-order collision winners independently of display sorting.
-	titleToMedia := make(map[string]*MediaItem, len(items))
-	for _, item := range items {
-		titleToMedia[formatTitle(item.media.Title, item.media.Year)] = item.media
 	}
 
 	return mediaListing{
@@ -213,12 +212,8 @@ func buildLibrarySnapshot(builder listingBuilder, movieItems, showItems []*listi
 	shows := builder.build(showItems)
 	titleToMedia := make(map[string]*MediaItem, len(movies.titleToMedia)+len(shows.titleToMedia))
 
-	for title, media := range movies.titleToMedia {
-		titleToMedia[title] = media
-	}
-	for title, media := range shows.titleToMedia {
-		titleToMedia[title] = media
-	}
+	maps.Copy(titleToMedia, movies.titleToMedia)
+	maps.Copy(titleToMedia, shows.titleToMedia)
 
 	return LibrarySnapshot{
 		movieRadix:   movies.tree,

@@ -2,7 +2,8 @@ package app
 
 import (
 	"fmt"
-	"sort"
+	"maps"
+	"slices"
 
 	"github.com/odwrtw/polochon/lib/papi"
 )
@@ -21,16 +22,8 @@ func createSeasonNodes(show *papi.Show) []*DynamicNode {
 		return nil
 	}
 
-	// Extract season numbers and sort
-	seasonNums := make([]int, 0, len(show.Seasons))
-	for num := range show.Seasons {
-		seasonNums = append(seasonNums, num)
-	}
-	sort.Ints(seasonNums)
-
-	// Create season nodes
-	nodes := make([]*DynamicNode, 0, len(seasonNums))
-	for _, num := range seasonNums {
+	nodes := make([]*DynamicNode, 0, len(show.Seasons))
+	for _, num := range slices.Sorted(maps.Keys(show.Seasons)) {
 		season := show.Seasons[num]
 		episodeNodes := createEpisodeNodes(season, show.ImdbID)
 
@@ -51,16 +44,8 @@ func createEpisodeNodes(season *papi.Season, showID string) []*DynamicNode {
 		return nil
 	}
 
-	// Extract episode numbers and sort
-	episodeNums := make([]int, 0, len(season.Episodes))
-	for num := range season.Episodes {
-		episodeNums = append(episodeNums, num)
-	}
-	sort.Ints(episodeNums)
-
-	// Create episode nodes
-	nodes := make([]*DynamicNode, 0, len(episodeNums))
-	for _, num := range episodeNums {
+	nodes := make([]*DynamicNode, 0, len(season.Episodes))
+	for _, num := range slices.Sorted(maps.Keys(season.Episodes)) {
 		episode := season.Episodes[num]
 
 		// Format: S01E01 - Episode Title

@@ -8,6 +8,7 @@ import (
 	"image"
 	"io"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/url"
 	"strings"
@@ -221,9 +222,7 @@ func (c *APIClient) getSnapshot() LibrarySnapshot {
 
 	snapshot := c.snapshot
 	snapshot.titleToMedia = make(map[string]*MediaItem, len(c.snapshot.titleToMedia))
-	for key, value := range c.snapshot.titleToMedia {
-		snapshot.titleToMedia[key] = value
-	}
+	maps.Copy(snapshot.titleToMedia, c.snapshot.titleToMedia)
 	return snapshot
 }
 

@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -185,7 +186,7 @@ func (h *logBufferHandler) Handle(ctx context.Context, record slog.Record) error
 
 func (h *logBufferHandler) WithAttrs(attrs []slog.Attr) slog.Handler {
 	clone := *h
-	clone.attrs = clone.attrs[:len(clone.attrs):len(clone.attrs)]
+	clone.attrs = slices.Clip(clone.attrs)
 	for _, attr := range attrs {
 		clone.attrs = append(clone.attrs, groupedAttr{attr, h.group})
 	}

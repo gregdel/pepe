@@ -79,13 +79,7 @@ func (s *showPage) currentEpisode() *DynamicNode {
 // switchSeason moves the season cursor by delta (clamped) and resets the
 // episode cursor to the first episode of the newly selected season.
 func (s *showPage) switchSeason(delta int) {
-	next := s.seasonCursor + delta
-	if next < 0 {
-		next = 0
-	}
-	if next > len(s.seasons)-1 {
-		next = len(s.seasons) - 1
-	}
+	next := min(max(s.seasonCursor+delta, 0), len(s.seasons)-1)
 	if next != s.seasonCursor {
 		s.seasonCursor = next
 		s.epCursor = 0
