@@ -310,6 +310,18 @@ func TestTVDetailsAndOverlays(t *testing.T) {
 				f.app.playerStatus = PlayerStatusIdle
 				f.app.popDetail()
 				show := f.app.client.shows["show-one"]
+				delete(show.Seasons, 2)
+				resumeKey := episodeMediaKey("show-one", 1, 2)
+				f.app.progress.entries[resumeKey] = progressEntry{Pos: 300}
+				showItem := &MediaItem{ID: "show-one", Title: "Fixture Show", Type: mediaKindShow}
+				f.app.pushShowDetail(showItem)
+				if err := f.driver.Refresh(); err != nil {
+					t.Fatal(err)
+				}
+				tvAssertSafeButton(t, f, "Season 1")
+				tvAssertSafeButton(t, f, "Play S01E02 Second Episode")
+				tvCapture(t, f, fmt.Sprintf("show-single-season-%d-art-%d", size.X, shade))
+				delete(f.app.progress.entries, resumeKey)
 				show.Plot = strings.Repeat("Long show synopsis should not overwhelm the selected episode. ", 20)
 				show.Seasons = make(map[int]*papi.Season)
 				for s := 1; s <= 18; s++ {
@@ -319,7 +331,7 @@ func TestTVDetailsAndOverlays(t *testing.T) {
 					}
 					show.Seasons[s] = &papi.Season{Episodes: episodes}
 				}
-				f.app.pushShowDetail(&MediaItem{ID: "show-one", Title: "Fixture Show", Type: mediaKindShow})
+				f.app.pushShowDetail(showItem)
 				if err := f.driver.Refresh(); err != nil {
 					t.Fatal(err)
 				}

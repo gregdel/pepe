@@ -73,8 +73,8 @@ func TestHeadlessPrefixTitlesReachable(t *testing.T) {
 						if d.kind != detailMovie || d.movieID != id {
 							t.Fatalf("movie detail = %+v, want %q", d, id)
 						}
-					} else if d.kind != detailShow || d.show == nil || d.show.showID != id || d.show.focus != focusTabs {
-						t.Fatalf("show detail = %+v, want %q with tabs focused", d, id)
+					} else if d.kind != detailShow || d.show == nil || d.show.showID != id || d.show.focus != focusEpisodes {
+						t.Fatalf("show detail = %+v, want %q with episodes focused", d, id)
 					}
 				}
 				for i, id := range []string{"prefix", "descendant"} {

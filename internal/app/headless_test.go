@@ -567,6 +567,36 @@ func TestHeadlessShowSeasonAndEpisodeNavigation(t *testing.T) {
 	}
 }
 
+func TestHeadlessSingleSeasonOpensOnResumeEpisode(t *testing.T) {
+	f := newHeadlessFixture(t)
+	delete(f.app.client.shows["show-one"].Seasons, 2)
+	key := episodeMediaKey("show-one", 1, 2)
+	f.app.progress.entries[key] = progressEntry{Pos: 300}
+	// A running player queues replacements, so this test never starts mpv.
+	f.app.playerStatus = PlayerStatusRunning
+	f.app.playerStop = make(chan struct{})
+	f.app.playerDone = make(chan playerResult, 1)
+
+	for _, name := range []string{"DownArrow", "RightArrow", "Enter"} {
+		headlessKey(t, f, name)
+	}
+	if f.app.detail == nil || f.app.detail.show == nil || f.app.pendingPlayback != nil {
+		t.Fatal("opening show detail did not open the show without playing it")
+	}
+	tree := f.driver.Tree()
+	selected := driver.Selected(tree, image.Rectangle{Max: f.driver.Size()})
+	if len(selected) != 1 || selected[0].Label != "Play S01E02 Second Episode" {
+		t.Fatalf("initial selection = %+v, want the resume episode", selected)
+	}
+	if !headlessHasLabel(tree, "Season 1") || !headlessHasLabel(tree, "Resume from 5:00") || !headlessHasLabel(tree, "play episode") {
+		t.Fatal("season tab, resume position or play hint missing")
+	}
+	headlessKey(t, f, "Enter")
+	if p := f.app.pendingPlayback; p == nil || p.mediaKey != key {
+		t.Fatalf("Enter did not queue the resume episode: %+v", p)
+	}
+}
+
 func TestHeadlessShowPointerTargets(t *testing.T) {
 	f := newHeadlessFixture(t)
 	// A running player turns a launch into a queued replacement, so no mpv starts.

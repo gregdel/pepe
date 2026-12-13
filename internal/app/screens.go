@@ -226,6 +226,10 @@ func (a *App) pushShowDetail(media *MediaItem) {
 		return
 	}
 	seasonCursor, epCursor := a.resumeEpisode(seasonNodes)
+	focus := focusTabs
+	if len(seasonNodes) == 1 {
+		focus = focusEpisodes
+	}
 	a.detail = &detailScreen{
 		kind:      detailShow,
 		enteredAt: time.Now(),
@@ -235,7 +239,7 @@ func (a *App) pushShowDetail(media *MediaItem) {
 			seasons:      seasonNodes,
 			seasonCursor: seasonCursor,
 			epCursor:     epCursor,
-			focus:        focusTabs,
+			focus:        focus,
 			tabsList:     layout.List{Axis: layout.Horizontal},
 			epList:       layout.List{Axis: layout.Vertical},
 			infoList:     layout.List{Axis: layout.Vertical},

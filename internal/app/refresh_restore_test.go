@@ -199,6 +199,27 @@ func TestRefreshKeepsShowDetail(t *testing.T) {
 	}
 }
 
+func TestRefreshKeepsSingleSeasonFocus(t *testing.T) {
+	for name, focus := range map[string]showFocusZone{"episodes": focusEpisodes, "tabs": focusTabs} {
+		t.Run(name, func(t *testing.T) {
+			oneSeason := map[int][]int{1: {1, 2}}
+			item := restoreShow(oneSeason)
+			a := newRestoreTestApp(nil, []*listingItem{item})
+			a.pushShowDetail(item.media)
+			detail := a.detail
+			if focus == focusTabs {
+				a.handleDetailAction(actionUp)
+			}
+			for _, seasons := range []map[int][]int{oneSeason, {1: {1, 2}, 2: {1}}} {
+				publishRefresh(a, nil, []*listingItem{restoreShow(seasons)}, true)
+				if a.detail != detail || detail.show.focus != focus || len(detail.show.seasons) != len(seasons) {
+					t.Fatalf("after refresh to %d seasons: kept page %v, focus %v, want focus %v", len(seasons), a.detail == detail, detail.show.focus, focus)
+				}
+			}
+		})
+	}
+}
+
 // TestRefreshedShowListsSnap checks that a refresh moving the selected season
 // tab or episode row snaps the focused list rather than gliding over new
 // contents.

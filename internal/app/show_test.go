@@ -167,18 +167,26 @@ func TestBuildEpisodeMetaLine(t *testing.T) {
 	}
 }
 
-func TestPushShowDetailStartsOnSeasonTabs(t *testing.T) {
-	show := testShow("tt001", "Show", 2001)
-	show.Seasons = map[int]*papi.Season{1: {Episodes: map[int]*papi.Episode{1: testEpisode(time.Time{})}}}
-	a := &App{client: &APIClient{shows: map[string]*papi.Show{show.ImdbID: show}}}
+func TestPushShowDetailInitialFocus(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		seasons    map[int][]int
+		wantFocus  showFocusZone
+		wantSeason int
+	}{
+		{"single season", map[int][]int{1: {1, 2}}, focusEpisodes, 0},
+		{"multiple seasons", map[int][]int{1: {1}, 2: {1, 2}}, focusTabs, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			item := restoreShow(tc.seasons)
+			a := &App{client: &APIClient{shows: map[string]*papi.Show{item.media.ID: item.show}}, progress: newProgressStore()}
+			a.progress.recordPlayback(episodeMediaKey(item.media.ID, tc.wantSeason+1, 2), 300, 0, false)
+			a.pushShowDetail(item.media)
 
-	a.pushShowDetail(&MediaItem{ID: show.ImdbID, Title: show.Title, Type: mediaKindShow})
-
-	if a.detail == nil || a.detail.show == nil || a.detail.show.focus != focusTabs {
-		t.Fatalf("show detail focus = %#v, want season tabs", a.detail)
-	}
-	if a.detail.show.seasonCursor != 0 || a.detail.show.epCursor != 0 {
-		t.Fatalf("initial cursors = season %d, episode %d, want 0, 0", a.detail.show.seasonCursor, a.detail.show.epCursor)
+			if s := a.detail.show; s.focus != tc.wantFocus || s.seasonCursor != tc.wantSeason || s.epCursor != 1 {
+				t.Fatalf("opened with focus %v at (%d, %d), want %v at (%d, 1)", s.focus, s.seasonCursor, s.epCursor, tc.wantFocus, tc.wantSeason)
+			}
+		})
 	}
 }
 

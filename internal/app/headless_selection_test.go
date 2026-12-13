@@ -51,9 +51,12 @@ func TestHeadlessSelectionFollowsFocus(t *testing.T) {
 	if f.app.detail == nil {
 		t.Fatal("Right on a show terminal did not open its detail")
 	}
-	tab := headlessSelection(t, f)
-	if tab.Label != "Season 1" {
-		t.Fatalf("show detail selection = %+v, want the season tab", tab)
+	if episode := headlessSelection(t, f); !strings.Contains(episode.Label, "Pilot") {
+		t.Fatalf("initial show detail selection = %+v, want the Pilot row", episode)
+	}
+	headlessKey(t, f, "UpArrow")
+	if tab := headlessSelection(t, f); tab.Label != "Season 1" {
+		t.Fatalf("selection after Up = %+v, want the season tab", tab)
 	}
 	headlessKey(t, f, "DownArrow")
 	if episode := headlessSelection(t, f); !strings.Contains(episode.Label, "Pilot") {

@@ -127,7 +127,10 @@ The layouts, as a map for changing them.
   - Movie: poster (280 dp) and a reading column of `proseWidth`. The title,
     then metadata, watched mark, Play and synopsis.
   - Show: poster (240 dp) and a wider reading column (1300 dp), with season
-    tabs above the episode list and the focused episode's info block.
+    tabs above the episode list and the selected episode's info block.
+    Single-season shows open with the resume episode focused and the season
+    tab still visible. Multi-season shows open with the resume season's tab
+    focused and the resume episode preselected.
 - **Playing bar:** while mpv runs, a `colorSurface` band across the top with
   a hairline under it. The status is in `colorPrimary` bold and the title in
   `colorFg`: "Now playing" and the playing title, "Starting…" and the next
