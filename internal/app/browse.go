@@ -675,21 +675,33 @@ func (a *App) radixLabel(gtx C, size unit.Sp, typed, label string, selected bool
 	if selected {
 		typedCol, restCol, weight = colorSelectFg, colorSelectFg, font.Bold
 	}
-	label = showSpaces(label)
-	if typed == "" || len(typed) >= len(label) || !strings.HasPrefix(label, typed) {
+	shownTyped, rest := splitTyped(typed, label)
+	if shownTyped == "" {
 		if !selected {
 			weight = font.Normal
 		}
-		return a.label(gtx, size, label, restCol, weight)
+		return a.label(gtx, size, rest, restCol, weight)
 	}
 	return layout.Flex{Alignment: layout.Baseline}.Layout(gtx,
 		layout.Rigid(func(gtx C) D {
-			return a.label(gtx, size, label[:len(typed)], typedCol, font.Normal)
+			return a.label(gtx, size, shownTyped, typedCol, font.Normal)
 		}),
 		layout.Flexed(1, func(gtx C) D {
-			return a.label(gtx, size, label[len(typed):], restCol, weight)
+			return a.label(gtx, size, rest, restCol, weight)
 		}),
 	)
+}
+
+// splitTyped splits label, as shown (showSpaces), into the typed prefix and
+// the rest. It matches typed against the raw label, since a run of trailing
+// spaces can start inside typed; shownTyped is empty when label does not
+// extend typed.
+func splitTyped(typed, label string) (shownTyped, rest string) {
+	shown := showSpaces(label)
+	if typed == "" || len(typed) >= len(label) || !strings.HasPrefix(label, typed) {
+		return "", shown
+	}
+	return shown[:len(typed)], shown[len(typed):]
 }
 
 // terminalRow renders a playable movie/show with a poster thumbnail.

@@ -108,3 +108,23 @@ func TestShowSpaces(t *testing.T) {
 		t.Fatalf("Roboto cannot draw spaceMark %q", spaceMark)
 	}
 }
+
+func TestSplitTyped(t *testing.T) {
+	for _, tc := range []struct {
+		typed, label, wantTyped, wantRest string
+	}{
+		{"", "The", "", "The"},
+		{"The", "The ", "The", "_"},
+		// A run of trailing spaces that starts inside typed keeps the split.
+		{"The ", "The  ", "The_", "_"},
+		{"The ", "The Fly", "The ", "Fly"},
+		// The group's own title: nothing left to choose.
+		{"Up", "Up", "", "Up"},
+		{"Th", "Alien", "", "Alien"},
+	} {
+		gotTyped, gotRest := splitTyped(tc.typed, tc.label)
+		if gotTyped != tc.wantTyped || gotRest != tc.wantRest {
+			t.Errorf("splitTyped(%q, %q) = %q, %q, want %q, %q", tc.typed, tc.label, gotTyped, gotRest, tc.wantTyped, tc.wantRest)
+		}
+	}
+}

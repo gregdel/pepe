@@ -1,8 +1,6 @@
 package app
 
 import (
-	"fmt"
-
 	"gioui.org/widget"
 	"github.com/odwrtw/polochon/lib/papi"
 )
@@ -164,7 +162,7 @@ func showWatchStatus(state watchState, watched, total int) string {
 	case watchStateWatched:
 		return "Watched · " + plural(total, "episode")
 	case watchStateInProgress:
-		return fmt.Sprintf("In progress · %d of %s watched", watched, plural(total, "episode"))
+		return "In progress · " + formatCount(watched) + " of " + plural(total, "episode") + " watched"
 	}
 	return ""
 }

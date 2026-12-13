@@ -96,6 +96,7 @@ func TestWatchStatusText(t *testing.T) {
 		{movieWatchStatus(watchStatePlaying, 0), "Now playing"},
 		{showWatchStatus(watchStateNone, 0, 4), ""},
 		{showWatchStatus(watchStateInProgress, 1, 4), "In progress · 1 of 4 episodes watched"},
+		{showWatchStatus(watchStateInProgress, 1000, 1200), "In progress · 1,000 of 1,200 episodes watched"},
 		{showWatchStatus(watchStateWatched, 1, 1), "Watched · 1 episode"},
 		{showWatchStatus(watchStatePlaying, 0, 4), "Now playing"},
 	} {

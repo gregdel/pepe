@@ -138,3 +138,17 @@ func TestRecentMediaNewestFirst(t *testing.T) {
 		}
 	}
 }
+
+// The Home posters' captions use the listing's titles, which already fall
+// back to a localized title Roboto can draw (movieTitles).
+func TestRecentMediaTitlesAreDrawable(t *testing.T) {
+	movie := testMovie("cjk", "Spirited Away", 2001)
+	movie.OriginalTitle = "千と千尋の神隠し"
+	snapshot := buildLibrarySnapshot(radixListingBuilder{}, []*listingItem{newMovieListingItem(movie)}, nil)
+	if len(snapshot.recentMovies) != 1 {
+		t.Fatalf("recent movies = %d", len(snapshot.recentMovies))
+	}
+	if got := snapshot.recentMovies[0].Title; got != "Spirited Away" || !fontCovers(got) {
+		t.Fatalf("recent caption = %q, want the localized title", got)
+	}
+}
