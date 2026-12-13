@@ -120,7 +120,7 @@ func (a *App) layoutMovieDetail(gtx C, d *detailScreen, alpha float32) D {
 		})
 	}
 
-	sections = append(sections, spacerFn(dp16))
+	sections = append(sections, spacerFn(dp24))
 	sections = append(sections, func(gtx C) D {
 		gtx.Constraints.Min = image.Point{}
 		return a.playButton(gtx, "detail:movie:play", "Play movie", playText, func() {
@@ -134,9 +134,19 @@ func (a *App) layoutMovieDetail(gtx C, d *detailScreen, alpha float32) D {
 		})
 	}
 
+	// The first content group after Play stands at least dp24 away from it.
+	afterPlay := true
+	gap := func(d unit.Dp) func(C) D {
+		if afterPlay {
+			afterPlay = false
+			d = max(d, dp24)
+		}
+		return spacerFn(d)
+	}
+
 	if movie.Plot != "" {
 		p := movie.Plot
-		sections = append(sections, spacerFn(dp20))
+		sections = append(sections, gap(dp24))
 		sections = append(sections, func(gtx C) D {
 			return a.prose(gtx, p)
 		})
@@ -144,7 +154,7 @@ func (a *App) layoutMovieDetail(gtx C, d *detailScreen, alpha float32) D {
 
 	if movie.Tagline != "" {
 		tl := movie.Tagline
-		sections = append(sections, spacerFn(dp12))
+		sections = append(sections, gap(dp12))
 		sections = append(sections, func(gtx C) D {
 			lbl := material.Label(a.th, spMeta, tl)
 			lbl.Color = colorSubtle
@@ -156,14 +166,14 @@ func (a *App) layoutMovieDetail(gtx C, d *detailScreen, alpha float32) D {
 	}
 
 	if technical := formatTechnicalMetadata(movie.Size, movie.Quality, movie.VideoCodec, movie.AudioCodec, movie.Container, movie.ReleaseGroup); technical != "" {
-		sections = append(sections, spacerFn(dp16))
+		sections = append(sections, gap(dp32))
 		sections = append(sections, func(gtx C) D {
 			return a.body(gtx, spMeta, technical, colorSubtle, 1)
 		})
 	}
 
 	subText := formatSubtitleSummary(movie.EmbeddedSubtitles, movie.Subtitles)
-	sections = append(sections, spacerFn(dp12))
+	sections = append(sections, gap(dp12))
 	sections = append(sections, func(gtx C) D {
 		return a.body(gtx, spMeta, subText, colorSubtle, 1)
 	})

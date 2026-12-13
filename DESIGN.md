@@ -242,7 +242,7 @@ pops, because Gio blends in linear light.
 - **Pills and buttons:** 16 × 8 dp padding, `radiusRow`. At rest a button
   has no fill, like any row. The primary action
   (Play) is always the focus fill. On a movie detail page it is the only
-  focus target.
+  focus target, so it is larger: `spBody` bold with 24 × 12 dp padding.
 - **Catalog rows:**
   - Group rows: the label, a count pill and a `›`.
   - Title rows: a small poster thumbnail, the title and, at the end, the

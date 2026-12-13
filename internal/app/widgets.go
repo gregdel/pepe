@@ -529,20 +529,24 @@ func (a *App) countPill(gtx C, n int, selected bool) D {
 
 // ── Detail actions ────────────────────────────────────────────────────────────
 
-// playButton draws the movie detail's focused Play pill. Enter activates it
-// through the detail state; the click target serves pointer and touch.
+// playButton draws the movie detail's focused Play button, larger than a
+// pill because it is the page's one action. Enter activates it through the
+// detail state; the click target serves pointer and touch.
 func (a *App) playButton(gtx C, id, semanticLabel, text string, action func()) D {
+	inset := layout.Inset{Left: dp24, Right: dp24, Top: dp12, Bottom: dp12}
 	return a.clickableLayout(gtx, id, semanticLabel, func(gtx C) D {
-		return a.pill(gtx, true, colorSelectBg, func(gtx C) D {
-			label := func(gtx C) D { return a.label(gtx, sp, text, colorSelectFg, font.Bold) }
-			measure := op.Record(gtx.Ops)
-			line := label(gtx)
-			measure.Stop()
-			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Rigid(inlineIcon(playIcon, line.Size.Y, line.Size.Y, colorSelectFg)),
-				layout.Rigid(layout.Spacer{Width: dp6}.Layout),
-				layout.Rigid(label),
-			)
+		return a.focusFrame(gtx, true, false, colorSelectBg, func(gtx C) D {
+			return inset.Layout(gtx, func(gtx C) D {
+				label := func(gtx C) D { return a.label(gtx, spBody, text, colorSelectFg, font.Bold) }
+				measure := op.Record(gtx.Ops)
+				line := label(gtx)
+				measure.Stop()
+				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+					layout.Rigid(inlineIcon(playIcon, line.Size.Y, line.Size.Y, colorSelectFg)),
+					layout.Rigid(layout.Spacer{Width: dp8}.Layout),
+					layout.Rigid(label),
+				)
+			})
 		})
 	}, action)
 }
