@@ -58,6 +58,9 @@ func TestHeadlessSelectionFollowsFocus(t *testing.T) {
 	if tab := headlessSelection(t, f); tab.Label != "Season 1" {
 		t.Fatalf("selection after Up = %+v, want the season tab", tab)
 	}
+	if headlessHasLabel(f.driver.Tree(), "seasons") {
+		t.Fatal("single-season tab shows the seasons hint")
+	}
 	headlessKey(t, f, "DownArrow")
 	if episode := headlessSelection(t, f); !strings.Contains(episode.Label, "Pilot") {
 		t.Fatalf("episode selection = %+v, want the Pilot row", episode)

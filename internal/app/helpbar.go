@@ -79,11 +79,20 @@ func (a *App) contextHints() []hint {
 			hints = append(hints, hint{key: "enter", label: "play"})
 		}
 		if d.kind == detailShow {
-			if d.show.focus == focusTabs {
-				hints = []hint{{key: "←→", label: "seasons"}, {key: "↓/enter", label: "episodes"}}
+			show := d.show
+			seasons := hint{key: "←→", label: "seasons"}
+			if show.focus == focusTabs {
+				hints = nil
+				if len(show.seasons) > 1 {
+					hints = append(hints, seasons)
+				}
+				hints = append(hints, hint{key: "↓/enter", label: "episodes"})
 			} else {
-				hints = []hint{{key: "↑↓", label: "episodes"}, {key: "←→", label: "seasons"}}
-				if ep := d.show.currentEpisode(); ep != nil && (ep.Episode == nil || playing == "" ||
+				hints = []hint{{key: "↑↓", label: "episodes"}}
+				if len(show.seasons) > 1 {
+					hints = append(hints, seasons)
+				}
+				if ep := show.currentEpisode(); ep != nil && (ep.Episode == nil || playing == "" ||
 					playing != episodeMediaKey(ep.ShowID, ep.Episode.Season, ep.Episode.Episode)) {
 					hints = append(hints, hint{key: "enter", label: "play episode"})
 				}

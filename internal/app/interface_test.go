@@ -71,8 +71,8 @@ func TestContextHintsMatchActions(t *testing.T) {
 		t.Fatal("home browse hint missing")
 	}
 	a.pushShowDetail(&MediaItem{ID: "show-one", Title: "Show", Type: mediaKindShow})
-	if !has("↓/enter", "episodes") || has("enter", "play episode") {
-		t.Fatal("tabs advertise immediate playback")
+	if !has("←→", "seasons") || !has("↓/enter", "episodes") || has("enter", "play episode") {
+		t.Fatal("multi-season tab hints do not match actions")
 	}
 	a.detail.show.down()
 	if !has("enter", "play episode") || !has("←→", "seasons") {

@@ -591,6 +591,9 @@ func TestHeadlessSingleSeasonOpensOnResumeEpisode(t *testing.T) {
 	if !headlessHasLabel(tree, "Season 1") || !headlessHasLabel(tree, "Resume from 5:00") || !headlessHasLabel(tree, "play episode") {
 		t.Fatal("season tab, resume position or play hint missing")
 	}
+	if headlessHasLabel(tree, "seasons") {
+		t.Fatal("single-season episode list shows the seasons hint")
+	}
 	headlessKey(t, f, "Enter")
 	if p := f.app.pendingPlayback; p == nil || p.mediaKey != key {
 		t.Fatalf("Enter did not queue the resume episode: %+v", p)
