@@ -12,12 +12,27 @@ import (
 
 func formatQualityBadge(quality polochon.Quality) string { return string(quality) }
 
-// plural returns "1 season" or "2 seasons".
+// formatCount writes a count with thousand separators ("2,219"), as every
+// count shown in the UI is.
+func formatCount(n int) string { return humanize.Comma(int64(n)) }
+
+// plural returns "1 season" or "2,219 seasons".
 func plural(n int, word string) string {
 	if n == 1 {
 		return "1 " + word
 	}
-	return fmt.Sprintf("%d %ss", n, word)
+	return formatCount(n) + " " + word + "s"
+}
+
+// spaceMark stands for a space the user has to choose: Roboto has no "␣".
+const spaceMark = "_"
+
+// showSpaces makes a label's trailing spaces visible, so a radix step that
+// adds only a space ("The" to "The ") does not look like no step at all.
+// Each space becomes one spaceMark, keeping byte offsets.
+func showSpaces(s string) string {
+	trimmed := strings.TrimRight(s, " ")
+	return trimmed + strings.Repeat(spaceMark, len(s)-len(trimmed))
 }
 
 // formatRating returns a labelled rating such as "8.3/10".

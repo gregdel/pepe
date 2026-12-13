@@ -240,7 +240,7 @@ func TestHeadlessHomeSemanticTree(t *testing.T) {
 	tree := f.driver.Tree()
 
 	for _, label := range []string{
-		"Smart list", "Last added", "Home", "Movies", "Shows", "2 movies · 1 shows",
+		"Smart list", "Last added", "Home", "Movies", "Shows", "2 movies · 1 show",
 	} {
 		if !headlessHasLabel(tree, label) {
 			t.Errorf("semantic tree does not contain %q", label)

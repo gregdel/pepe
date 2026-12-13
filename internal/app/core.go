@@ -69,6 +69,10 @@ type LibrarySnapshot struct {
 	titleToMedia map[string]*MediaItem
 	movieCount   int
 	showCount    int
+	// recentMovies and recentShows are the newest titles of each section
+	// (recentCount at most), whatever the listing, for the Home preview.
+	recentMovies []*MediaItem
+	recentShows  []*MediaItem
 }
 
 func NewAPIClient(endpoint, token string, log *slog.Logger) (*APIClient, error) {

@@ -243,6 +243,7 @@ func TestHTTPRefreshFailurePreservesCatalogAndUI(t *testing.T) {
 				t.Fatal("could not select the original movie")
 			}
 			nav := a.browse.nav
+			wantCount := a.headerCount()
 			navigation := *nav
 			navigation.path = append([]*RadixNode(nil), nav.path...)
 			view, selected, dateSnapshot := a.browse.library, a.selectedBrowseMedia(), a.dateAddedSnapshot
@@ -338,8 +339,8 @@ func TestHTTPRefreshFailurePreservesCatalogAndUI(t *testing.T) {
 			if err := d.Frame(); err != nil {
 				t.Fatal(err)
 			}
-			if !headlessHasLabel(d.Tree(), "Refresh failed") || !headlessHasLabel(d.Tree(), "2 movies · 1 shows") {
-				t.Fatal("failure status did not persist alongside the original counts")
+			if !headlessHasLabel(d.Tree(), "Refresh failed") || wantCount == "" || !headlessHasLabel(d.Tree(), wantCount) {
+				t.Fatalf("failure status did not persist alongside the original count %q", wantCount)
 			}
 
 			a.startRefresh()
@@ -492,7 +493,7 @@ func TestHeadlessInitialLoadFailureExplainsServer(t *testing.T) {
 			t.Fatalf("load failure screen missing %q", label)
 		}
 	}
-	if headlessHasLabel(tree, "0 items in the library") || headlessHasLabel(tree, "Refresh failed") {
+	if headlessHasLabel(tree, "No movies in the library") || headlessHasLabel(tree, "Refresh failed") {
 		t.Fatal("load failure still looks like an empty library")
 	}
 	a.loadRetryAt = time.Now().Add(1500 * time.Millisecond)
@@ -511,7 +512,7 @@ func TestHeadlessInitialLoadFailureExplainsServer(t *testing.T) {
 	if err := d.Frame(); err != nil {
 		t.Fatal(err)
 	}
-	if tree := d.Tree(); headlessHasLabel(tree, "Can't reach the polochon server") || !headlessHasLabel(tree, "0 items in the library") {
+	if tree := d.Tree(); headlessHasLabel(tree, "Can't reach the polochon server") || !headlessHasLabel(tree, "No movies in the library") {
 		t.Fatal("successful load did not restore the normal section hero")
 	}
 }

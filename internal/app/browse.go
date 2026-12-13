@@ -341,7 +341,7 @@ func (a *App) layoutHeader(gtx C) D {
 			}),
 			// Status + counts
 			layout.Rigid(func(gtx C) D {
-				return a.layoutHeaderStatus(gtx)
+				return layout.Inset{Left: dp16}.Layout(gtx, a.layoutHeaderStatus)
 			}),
 		)
 	})
@@ -368,10 +368,50 @@ func (a *App) layoutSectionLabel(gtx C) D {
 	} else if a.browse.nav.section == SectionShows {
 		section = "Shows"
 	}
-	if prefix := a.browse.nav.getCurrentPath(); prefix != "" && !a.browse.nav.isAtRoot() {
-		section += " / " + prefix
+	prefix := a.browse.nav.getCurrentPath()
+	if prefix == "" {
+		return a.label(gtx, spMeta, section, colorFg, font.Medium)
 	}
-	return a.label(gtx, spMeta, section, colorFg, font.Medium)
+	// The typed prefix is what the user is spelling: large, with its
+	// trailing spaces shown, and cut from the start when too long, since
+	// its end is the latest step.
+	return layout.Flex{Alignment: layout.Baseline}.Layout(gtx,
+		layout.Rigid(func(gtx C) D {
+			return a.label(gtx, spMeta, section, colorSubtle, font.Medium)
+		}),
+		layout.Rigid(layout.Spacer{Width: dp12}.Layout),
+		layout.Flexed(1, func(gtx C) D {
+			return a.tailLabel(gtx, spHero, showSpaces(prefix), colorFg, font.Bold)
+		}),
+	)
+}
+
+// tailLabel renders a single line, dropping its start behind "…" when it
+// does not fit.
+func (a *App) tailLabel(gtx C, size unit.Sp, s string, col color.NRGBA, weight font.Weight) D {
+	width := func(s string) int {
+		mgtx := gtx
+		mgtx.Constraints = layout.Constraints{Max: image.Pt(math.MaxInt32/2, gtx.Constraints.Max.Y)}
+		macro := op.Record(gtx.Ops)
+		dims := a.label(mgtx, size, s, col, weight)
+		macro.Stop()
+		return dims.Size.X
+	}
+	if avail := gtx.Constraints.Max.X; width(s) > avail {
+		runes := []rune(s)
+		// Keep the longest tail that fits.
+		lo, hi := 0, len(runes)
+		for lo < hi {
+			mid := (lo + hi + 1) / 2
+			if width("…"+string(runes[len(runes)-mid:])) <= avail {
+				lo = mid
+			} else {
+				hi = mid - 1
+			}
+		}
+		s = "…" + string(runes[len(runes)-lo:])
+	}
+	return a.label(gtx, size, s, col, weight)
 }
 
 func (a *App) layoutHeaderStatus(gtx C) D {
@@ -392,13 +432,38 @@ func (a *App) layoutHeaderStatus(gtx C) D {
 		}))
 		parts = append(parts, layout.Rigid(layout.Spacer{Width: dp16}.Layout))
 	}
-	parts = append(parts, layout.Rigid(func(gtx C) D {
-		return a.label(gtx, spTiny,
-			fmt.Sprintf("%d movies · %d shows", a.browse.library.movieCount, a.browse.library.showCount),
-			colorSubtle, 0)
-	}))
+	if count := a.headerCount(); count != "" {
+		parts = append(parts, layout.Rigid(func(gtx C) D {
+			return a.label(gtx, spTiny, count, colorSubtle, 0)
+		}))
+	}
 
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, parts...)
+}
+
+// headerCount says where the catalog is: the library on Home, the position
+// in a flat listing, the titles under the typed prefix in the Smart list.
+// Rail pages have no count.
+func (a *App) headerCount() string {
+	lib, nav := &a.browse.library, a.browse.nav
+	if a.browse.onPage() {
+		return ""
+	}
+	if nav.isAtRoot() {
+		return plural(lib.movieCount, "movie") + " · " + plural(lib.showCount, "show")
+	}
+	total, noun := lib.movieCount, "movie"
+	if nav.section == SectionShows {
+		total, noun = lib.showCount, "show"
+	}
+	if !nav.isAtSectionRoot() {
+		// The pill of the group the user entered.
+		return plural(nav.getCurrentNode().SubtreeCount, "title")
+	}
+	if n := nav.getChildrenCount(); lib.mode == ListingModeDateAdded && n > 0 {
+		return formatCount(nav.cursor+1) + " / " + formatCount(n)
+	}
+	return plural(total, noun)
 }
 
 func listingModeLabel(mode ListingMode) string {
@@ -454,18 +519,13 @@ func (a *App) layoutNavList(gtx C) D {
 	}
 
 	if a.browse.nav.isAtRoot() {
-		items := []struct {
-			name  string
-			count int
-		}{
-			{"Movies", a.browse.library.movieCount},
-			{"Shows", a.browse.library.showCount},
-		}
+		items := []string{"Movies", "Shows"}
 		return layoutRows(len(items), func(gtx C, i int) D {
 			selected := a.browse.focus == browseFocusContent && i == a.browse.nav.cursor
-			item := items[i]
-			return a.clickableLayout(gtx, "section:"+item.name, item.name, func(gtx C) D {
-				return a.groupRow(gtx, "", item.name, item.count, selected)
+			name := items[i]
+			return a.clickableLayout(gtx, "section:"+name, name, func(gtx C) D {
+				// The header holds the library counts.
+				return a.groupRow(gtx, "", name, 0, selected)
 			}, func() {
 				a.browse.focus = browseFocusContent
 				a.enterSection(Section(i))
@@ -579,26 +639,22 @@ func paintSelectionFade(gtx C, size image.Point, x0 int, col color.NRGBA) {
 	}
 }
 
-// groupRow renders a radix prefix group: two-tone label + count pill.
-func (a *App) groupRow(gtx C, prefix, label string, count int, selected bool) D {
+// groupRow renders a radix prefix group: its label (radixLabel), a count
+// pill unless count is 0, and a chevron.
+func (a *App) groupRow(gtx C, typed, label string, count int, selected bool) D {
 	return a.focusRowShell(gtx, selected, false, browseRowHeight, func(gtx C) D {
 		fg := colorFg
-		prefixCol := colorPrimary
 		if selected {
 			fg = colorSelectFg
-			prefixCol = colorSelectFg
-		}
-		rest := label
-		if prefix != "" && strings.HasPrefix(label, prefix) {
-			rest = label[len(prefix):]
-		} else {
-			prefix = ""
 		}
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Flexed(1, func(gtx C) D {
-				return a.twoTone(gtx, spBrowse, prefix, rest, fg, prefixCol)
+				return a.radixLabel(gtx, spBrowse, typed, label, selected)
 			}),
 			layout.Rigid(func(gtx C) D {
+				if count == 0 {
+					return D{}
+				}
 				return a.countPill(gtx, count, selected)
 			}),
 			layout.Rigid(func(gtx C) D {
@@ -610,17 +666,38 @@ func (a *App) groupRow(gtx C, prefix, label string, count int, selected bool) D 
 	})
 }
 
+// radixLabel renders a catalog label that starts with typed, the prefix the
+// user has spelled: typed in colorSubtle, the rest, the next choice, in
+// colorFg medium (colorSelectFg, bold, when selected). Trailing spaces show
+// (showSpaces).
+func (a *App) radixLabel(gtx C, size unit.Sp, typed, label string, selected bool) D {
+	typedCol, restCol, weight := colorSubtle, colorFg, font.Medium
+	if selected {
+		typedCol, restCol, weight = colorSelectFg, colorSelectFg, font.Bold
+	}
+	label = showSpaces(label)
+	if typed == "" || len(typed) >= len(label) || !strings.HasPrefix(label, typed) {
+		if !selected {
+			weight = font.Normal
+		}
+		return a.label(gtx, size, label, restCol, weight)
+	}
+	return layout.Flex{Alignment: layout.Baseline}.Layout(gtx,
+		layout.Rigid(func(gtx C) D {
+			return a.label(gtx, size, label[:len(typed)], typedCol, font.Normal)
+		}),
+		layout.Flexed(1, func(gtx C) D {
+			return a.label(gtx, size, label[len(typed):], restCol, weight)
+		}),
+	)
+}
+
 // terminalRow renders a playable movie/show with a poster thumbnail.
 func (a *App) terminalRow(gtx C, node *RadixNode, currentPath string, selected bool) D {
 	const thumbW = unit.Dp(44)
 	fullString := node.FullString
 
 	return a.focusRowShell(gtx, selected, false, thumbW*3/2, func(gtx C) D {
-		titleCol := colorFg
-		if selected {
-			titleCol = colorSelectFg
-		}
-
 		media := a.mediaForNode(node)
 
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
@@ -637,13 +714,7 @@ func (a *App) terminalRow(gtx C, node *RadixNode, currentPath string, selected b
 				return layout.Spacer{Width: dp12}.Layout(gtx)
 			}),
 			layout.Flexed(1, func(gtx C) D {
-				if selected {
-					return a.label(gtx, spBrowse, fullString, titleCol, font.Bold)
-				}
-				if currentPath == "" || !strings.HasPrefix(fullString, currentPath) {
-					return a.label(gtx, spBrowse, fullString, titleCol, 0)
-				}
-				return a.twoTone(gtx, spBrowse, currentPath, fullString[len(currentPath):], titleCol, colorPrimary)
+				return a.radixLabel(gtx, spBrowse, currentPath, fullString, selected)
 			}),
 			layout.Rigid(func(gtx C) D {
 				return a.rowWatchMark(gtx, a.mediaWatchState(media), selected)

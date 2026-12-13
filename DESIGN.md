@@ -40,7 +40,7 @@ Dark, near-black surfaces ("AMOLED black") with one violet accent.
 | `colorFg` | Primary text. |
 | `colorSubtle` | Secondary text: metadata, counts, descriptions. |
 | `colorMuted` | Disabled or nonessential hints only; never information the user needs. |
-| `colorPrimary` | The accent as text or icon: the header's listing name, radix prefixes, the current item's label or icon, episode codes, "Now playing", "Refreshing…". |
+| `colorPrimary` | The accent as text or icon: the header's listing name, the current item's label or icon, episode codes, "Now playing", "Refreshing…". |
 | `colorSelectBg` / `colorSelectFg` | The **focus** fill and the text on it. Nothing else uses this fill. |
 | `colorError` | Errors and failure states (and log errors). |
 | `colorWarn` | Warnings (log warnings). |
@@ -83,7 +83,8 @@ Weight shows hierarchy before size does: focused labels and titles are bold,
 section and status labels medium, body and metadata regular.
 
 Copy is sentence case. It uses a real ellipsis ("Refreshing…") and joins
-metadata with " · ". Status lines are short and say what is happening
+metadata with " · ". Counts use thousand separators ("2,219",
+`formatCount`). Status lines are short and say what is happening
 ("Server unreachable · retrying"), not why.
 
 ## Space and shape
@@ -105,15 +106,23 @@ The layouts, as a map for changing them.
 
 - **Catalog** (home). The left column holds three things:
   - The header: the listing name (`spHero`, `colorPrimary`), a hairline, the
-    section and typed prefix, and the refresh status and library counts on
-    the right (`spTiny`).
+    section and the typed prefix (`spHero` bold `colorFg`, the section then
+    in `colorSubtle`; a prefix too long loses its start, not its end), and on
+    the right the refresh status and a count (`spTiny`) that says where the
+    user is: the library on Home ("2,219 movies · 274 shows"), the position
+    in Last added ("18 / 2,219"), the section at a Smart list root, the
+    titles under the prefix ("475 titles", the pill of the group entered).
+    Rail pages show no count.
   - The mode rail: 80 dp of icons, which expands to 240 dp with labels only
     while it has focus. A `railGroupGap` separates the listings (Last added,
     Smart list) from the pages (Web remote, Logs, Settings).
   - The radix list.
 
   The preview sits right of the column, with its text at the bottom over the
-  scrim.
+  scrim. On Home it shows the highlighted section's newest titles (the Last
+  added order) as one row of posters with their titles, under "Recently
+  added" or, for shows, "New episodes"; the header holds the counts, so the
+  Home rows have no count pill.
 - **Movie titles:** a movie is shown under its original title. When its
   localized title differs, the preview and detail page add it as one `spMeta`
   line under the title (`colorFg` over the preview scrim, `colorSubtle` on the
@@ -248,8 +257,10 @@ pops, because Gio blends in linear light.
   - Title rows: a small poster thumbnail, the title and, at the end, the
     title's watch-state icon (see Watch state). Group rows carry no state.
   - In both, the letters the user has already typed (the radix path) are in
-    `colorFg` and the rest of the label in `colorPrimary`, so the next
-    choice stands out. A focused row is all `colorSelectFg`.
+    `colorSubtle` and the rest of the label, the next choice, in `colorFg`
+    medium. A focused row is all `colorSelectFg`, its next choice bold.
+  - Trailing spaces in a prefix or group label show as "_" (`showSpaces`;
+    Roboto has no "␣"), so the step from "The" to "The " is visible.
   - The preview of a group lists its children; past 14 it ends with
     "… and N more" in `colorMuted`.
 - **Count pills:** `spTiny` `colorMuted` text on `colorSurface2`; on a

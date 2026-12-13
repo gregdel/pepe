@@ -221,5 +221,24 @@ func buildLibrarySnapshot(builder listingBuilder, movieItems, showItems []*listi
 		titleToMedia: titleToMedia,
 		movieCount:   len(movieItems),
 		showCount:    len(showItems),
+		recentMovies: recentMedia(builder, movies, movieItems),
+		recentShows:  recentMedia(builder, shows, showItems),
 	}
+}
+
+// recentCount is how many newest titles a snapshot keeps per section.
+const recentCount = 8
+
+// recentMedia returns the first titles of the Last added listing, reusing
+// listing when it is that listing.
+func recentMedia(builder listingBuilder, listing mediaListing, items []*listingItem) []*MediaItem {
+	if _, ok := builder.(dateAddedListingBuilder); !ok {
+		listing = dateAddedListingBuilder{}.build(items)
+	}
+	children := listing.tree.Root().Children
+	recent := make([]*MediaItem, 0, min(len(children), recentCount))
+	for _, child := range children[:cap(recent)] {
+		recent = append(recent, child.Media)
+	}
+	return recent
 }

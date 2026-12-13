@@ -4,7 +4,6 @@ import (
 	"image"
 	"image/color"
 	"math"
-	"strconv"
 
 	"gioui.org/f32"
 	"gioui.org/font"
@@ -246,19 +245,6 @@ func (a *App) prose(gtx C, s string) D {
 	gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(proseWidth))
 	gtx.Constraints.Min.X = min(gtx.Constraints.Min.X, gtx.Constraints.Max.X)
 	return a.body(gtx, spBody, s, colorFg, 0)
-}
-
-// twoTone renders "prefix" in bold accent + "rest" in the given colour on one
-// line — the radix prefix highlight used across nav rows and headers.
-func (a *App) twoTone(gtx C, size unit.Sp, prefix, rest string, restCol color.NRGBA, prefixCol color.NRGBA) D {
-	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-		layout.Rigid(func(gtx C) D {
-			return a.label(gtx, size, prefix, prefixCol, font.Bold)
-		}),
-		layout.Flexed(1, func(gtx C) D {
-			return a.label(gtx, size, rest, restCol, 0)
-		}),
-	)
 }
 
 // ── Poster / fanart images ────────────────────────────────────────────────────
@@ -514,7 +500,7 @@ func (a *App) countPill(gtx C, n int, selected bool) D {
 		if selected {
 			col = colorSelectFg
 		}
-		return a.label(gtx, spTiny, strconv.Itoa(n), col, font.Medium)
+		return a.label(gtx, spTiny, formatCount(n), col, font.Medium)
 	})
 	call := macro.Stop()
 

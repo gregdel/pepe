@@ -173,7 +173,7 @@ func TestTVBrowseLayout(t *testing.T) {
 			}
 			tvCapture(t, f, fmt.Sprintf("radix-group-%d", size.X))
 			headlessKey(t, f, "RightArrow")
-			if !headlessHasLabel(f.driver.Tree(), "Movies / Alp") {
+			if header := headerTree(t, f.app, size.X); !headlessHasLabel(header, "Movies") || !headlessHasLabel(header, "Alp") {
 				t.Fatal("accumulated prefix absent from header")
 			}
 		})

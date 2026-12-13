@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"image"
 	"math"
-	"strings"
 	"time"
 
 	"gioui.org/font"
@@ -45,25 +44,72 @@ func (a *App) previewMessage(gtx C, msg string) D {
 // ── Root: section hero ────────────────────────────────────────────────────────
 
 func (a *App) previewRoot(gtx C) D {
-	name, count := "Movies", a.browse.library.movieCount
-	if a.browse.nav.cursor == 1 {
-		name, count = "Shows", a.browse.library.showCount
+	name, recent, empty := "Movies", a.browse.library.recentMovies, "No movies in the library"
+	heading := "Recently added"
+	if a.browse.nav.cursor == int(SectionShows) {
+		name, recent, empty = "Shows", a.browse.library.recentShows, "No shows in the library"
+		heading = "New episodes"
 	}
 
 	if a.loadErr != nil {
 		return a.previewLoadError(gtx, name)
 	}
-	return layout.UniformInset(dp32).Layout(gtx, func(gtx C) D {
-		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+	rows := []layout.FlexChild{
+		layout.Rigid(func(gtx C) D {
+			return a.label(gtx, spTitle, name, colorFg, font.Bold)
+		}),
+		layout.Rigid(layout.Spacer{Height: dp8}.Layout),
+	}
+	if len(recent) == 0 {
+		rows = append(rows, layout.Rigid(func(gtx C) D {
+			return a.label(gtx, spBody, empty, colorSubtle, 0)
+		}))
+	} else {
+		rows = append(rows,
 			layout.Rigid(func(gtx C) D {
-				return a.label(gtx, spTitle, name, colorFg, font.Bold)
+				return a.label(gtx, spBody, heading, colorSubtle, font.Medium)
 			}),
-			layout.Rigid(layout.Spacer{Height: dp8}.Layout),
-			layout.Rigid(func(gtx C) D {
-				return a.label(gtx, spBody, fmt.Sprintf("%d items in the library", count), colorSubtle, 0)
-			}),
+			layout.Rigid(layout.Spacer{Height: dp24}.Layout),
+			layout.Rigid(func(gtx C) D { return a.recentPosters(gtx, recent) }),
 		)
+	}
+	return layout.UniformInset(dp32).Layout(gtx, func(gtx C) D {
+		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...)
 	})
+}
+
+const (
+	recentPosterWidth = unit.Dp(168)
+	recentPosterGap   = dp24
+)
+
+// recentPosters lays out as many of the newest titles as fit in one row:
+// poster, then the title on up to two lines.
+func (a *App) recentPosters(gtx C, recent []*MediaItem) D {
+	w, gap := gtx.Dp(recentPosterWidth), gtx.Dp(recentPosterGap)
+	n := min(len(recent), max((gtx.Constraints.Max.X+gap)/(w+gap), 1))
+	children := make([]layout.FlexChild, 0, 2*n)
+	for i, media := range recent[:n] {
+		if i > 0 {
+			children = append(children, layout.Rigid(layout.Spacer{Width: recentPosterGap}.Layout))
+		}
+		children = append(children, layout.Rigid(func(gtx C) D {
+			gtx.Constraints.Min.X, gtx.Constraints.Max.X = w, w
+			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+				layout.Rigid(func(gtx C) D {
+					if media.Type == mediaKindShow {
+						return a.showPoster(gtx, media.ID, recentPosterWidth, radiusPoster)
+					}
+					return a.movieThumb(gtx, media.ID, recentPosterWidth, radiusPoster)
+				}),
+				layout.Rigid(layout.Spacer{Height: dp12}.Layout),
+				layout.Rigid(func(gtx C) D {
+					return a.body(gtx, spMeta, media.Title, colorFg, 2)
+				}),
+			)
+		}))
+	}
+	return layout.Flex{}.Layout(gtx, children...)
 }
 
 // loadRetryStatus counts down to the next first-load retry and schedules the
@@ -123,10 +169,10 @@ func (a *App) previewGroup(gtx C, node *RadixNode) D {
 			layout.Rigid(func(gtx C) D {
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 					layout.Flexed(1, func(gtx C) D {
-						if currentPath != "" && strings.HasPrefix(group, currentPath) {
-							return a.twoTone(gtx, spTitle, currentPath, group[len(currentPath):], colorFg, colorPrimary)
+						if currentPath == "" {
+							return a.label(gtx, spTitle, showSpaces(group), colorFg, font.Bold)
 						}
-						return a.label(gtx, spTitle, group, colorFg, font.Bold)
+						return a.radixLabel(gtx, spTitle, currentPath, group, false)
 					}),
 					layout.Rigid(func(gtx C) D {
 						return a.countPill(gtx, node.SubtreeCount, false)
@@ -141,7 +187,7 @@ func (a *App) previewGroup(gtx C, node *RadixNode) D {
 				for i, child := range node.Children {
 					if i >= maxShow {
 						lines = append(lines, labelLine{
-							text:  fmt.Sprintf("… and %d more", len(node.Children)-maxShow),
+							text:  "… and " + formatCount(len(node.Children)-maxShow) + " more",
 							color: colorMuted, size: spBrowse,
 						})
 						break
@@ -150,7 +196,7 @@ func (a *App) previewGroup(gtx C, node *RadixNode) D {
 					if child.IsTerminal && child.FullString != "" {
 						label = child.FullString
 					} else {
-						label = group + child.Label + "  ›"
+						label = showSpaces(group+child.Label) + "  ›"
 					}
 					lines = append(lines, labelLine{text: label, color: colorFg, size: spBrowse})
 				}

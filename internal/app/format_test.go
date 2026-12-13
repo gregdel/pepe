@@ -70,3 +70,41 @@ func TestBuildMetaLine(t *testing.T) {
 		t.Fatalf("buildMetaLine() without metadata = %q, want %q", got, want)
 	}
 }
+
+func TestFormatCount(t *testing.T) {
+	for n, want := range map[int]string{0: "0", 18: "18", 999: "999", 2219: "2,219", 1234567: "1,234,567"} {
+		if got := formatCount(n); got != want {
+			t.Errorf("formatCount(%d) = %q, want %q", n, got, want)
+		}
+	}
+	for _, tc := range []struct {
+		n    int
+		want string
+	}{{0, "0 titles"}, {1, "1 title"}, {2219, "2,219 titles"}} {
+		if got := plural(tc.n, "title"); got != tc.want {
+			t.Errorf("plural(%d) = %q, want %q", tc.n, got, tc.want)
+		}
+	}
+}
+
+func TestShowSpaces(t *testing.T) {
+	for in, want := range map[string]string{
+		"":        "",
+		"The":     "The",
+		"The ":    "The_",
+		" ":       "_",
+		"A  ":     "A__",
+		"The Fly": "The Fly",
+	} {
+		got := showSpaces(in)
+		if got != want {
+			t.Errorf("showSpaces(%q) = %q, want %q", in, got, want)
+		}
+		if len(got) != len(in) {
+			t.Errorf("showSpaces(%q) changed byte length", in)
+		}
+	}
+	if !fontCovers(spaceMark) {
+		t.Fatalf("Roboto cannot draw spaceMark %q", spaceMark)
+	}
+}
