@@ -108,7 +108,8 @@ The layouts, as a map for changing them.
     section and typed prefix, and the refresh status and library counts on
     the right (`spTiny`).
   - The mode rail: 80 dp of icons, which expands to 240 dp with labels only
-    while it has focus.
+    while it has focus. A `railGroupGap` separates the listings (Last added,
+    Smart list) from the pages (Web remote, Logs, Settings).
   - The radix list.
 
   The preview sits right of the column, with its text at the bottom over the
@@ -283,7 +284,9 @@ pops, because Gio blends in linear light.
   "Searching…") in `colorFg` or `colorSubtle`; errors in `colorError`. No
   spinners, so idle stays free.
 - **Help bar:** keycaps (`spSmall`) with their labels, in a fixed order per
-  screen. Keep the hints accurate when keys change.
+  screen. Keep the hints accurate when keys change. Keys with the same label
+  share one keycap ("←/esc"), and the detail "scroll" hint shows only while
+  the page overflows.
 - **Popups:** a dimmed screen (black, about 70%) with a `radiusCard` card on
   `colorSurface2`. Popups are modal and own all input.
 

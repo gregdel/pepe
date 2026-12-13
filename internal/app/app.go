@@ -132,6 +132,8 @@ type App struct {
 	pendingClick func() // pointer action from the last frame, see clickableLayout
 	leftList     layout.List
 	detailList   layout.List
+	// detailScrolls is whether the detail page overflowed in its last layout.
+	detailScrolls bool
 
 	// metric is the scaled metric of the last frame, for input handled
 	// outside layout.
@@ -599,7 +601,15 @@ func (a *App) layout(gtx C) D {
 					a.selectionHidden = a.subPopup != nil
 					defer func() { a.selectionHidden = false }()
 					if a.detail != nil {
-						return a.layoutDetail(gtx)
+						dims := a.layoutDetail(gtx)
+						// The footer is laid out first, so it shows the previous
+						// frame's value; redraw when the page's changed.
+						pos := a.detailList.Position
+						if scrolls := pos.First > 0 || pos.Offset > 0 || pos.BeforeEnd; scrolls != a.detailScrolls {
+							a.detailScrolls = scrolls
+							a.animating(gtx)
+						}
+						return dims
 					}
 					return layout.Inset{Top: a.viewportInsets.Top, Left: a.viewportInsets.Left, Right: a.viewportInsets.Right}.Layout(gtx, a.layoutBrowse)
 				}),

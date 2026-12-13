@@ -226,14 +226,33 @@ func (a *App) layoutModeRail(gtx C) D {
 			var entries [railEntryCount]layout.FlexChild
 			for entry := range railEntryCount {
 				entries[entry] = layout.Rigid(func(gtx C) D {
-					return focusListRow(gtx, layout.Vertical, m, int(entry), focus, rowFocus,
-						func(gtx C, _ int) D { return a.layoutModeOption(gtx, entry) })
+					return focusListRow(gtx, layout.Vertical, m, int(entry), focus, railFocus,
+						func(gtx C, _ int) D {
+							if entry != railSmartList {
+								return a.layoutModeOption(gtx, entry)
+							}
+							// A gap sets the pages apart from the listings.
+							return layout.Inset{Bottom: railGroupGap}.Layout(gtx, func(gtx C) D {
+								return a.layoutModeOption(gtx, entry)
+							})
+						})
 				})
 			}
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx, entries[:]...)
 		})
 	})
 }
+
+// railGroupGap separates the listings from the pages on the rail. It lies in
+// the last listing's row, below its fill.
+const railGroupGap = dp16
+
+var railFocus = focusStyle{paint: func(gtx C, i int, size image.Point) {
+	if railEntry(i) == railSmartList {
+		size.Y -= gtx.Dp(railGroupGap)
+	}
+	paintFocusRow(gtx, size)
+}}
 
 const (
 	modeIconSize = unit.Dp(36)

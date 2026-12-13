@@ -74,7 +74,11 @@ func (a *App) contextHints() []hint {
 	if d := a.detail; d != nil {
 		// Enter does nothing on the title already playing.
 		playing := a.playingMediaKey()
-		hints := []hint{{key: "↑↓", label: "scroll"}}
+		var hints []hint
+		// Show the hint only once the page overflows.
+		if a.detailScrolls {
+			hints = append(hints, hint{key: "↑↓", label: "scroll"})
+		}
 		if playing == "" || playing != movieMediaKey(d.movieID) {
 			hints = append(hints, hint{key: "enter", label: "play"})
 		}
@@ -136,7 +140,7 @@ func (a *App) contextHints() []hint {
 		return []hint{
 			{key: "↑↓", label: "navigate"},
 			{key: "→/enter", label: "browse"},
-			{key: "←", label: "sort mode"},
+			{key: "←", label: "menu"},
 			{key: "tab", label: "movies/shows"},
 			{key: "r", label: "refresh"},
 			{key: "q", label: "quit"},
@@ -145,8 +149,7 @@ func (a *App) contextHints() []hint {
 
 	hints := []hint{
 		{key: "↑↓", label: "navigate"},
-		{key: "←", label: "back"},
-		{key: "esc", label: "back"},
+		{key: "←/esc", label: "back"},
 		{key: "tab", label: "section"},
 	}
 	if media := a.selectedBrowseMedia(); media != nil {

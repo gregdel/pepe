@@ -317,3 +317,28 @@ func TestRemoteHintContrast(t *testing.T) {
 		}
 	}
 }
+
+func TestDetailScrollHintOnlyWhenOverflowing(t *testing.T) {
+	f := newHeadlessFixture(t)
+	for _, tc := range []struct {
+		plot string
+		want bool
+	}{
+		{strings.Repeat("A long synopsis that requires scrolling the detail page. ", 80), true},
+		{"Short.", false},
+		{strings.Repeat("A long synopsis that requires scrolling the detail page. ", 80), true},
+	} {
+		f.app.client.movies["movie-old"].Plot = tc.plot
+		f.app.pushMovieDetail(&MediaItem{ID: "movie-old", Title: "Old Movie", Type: mediaKindMovie})
+		if err := f.driver.Frame(); err != nil {
+			t.Fatal(err)
+		}
+		if err := f.driver.Settle(); err != nil {
+			t.Fatal(err)
+		}
+		if got := headlessHasLabel(f.driver.Tree(), "scroll"); got != tc.want {
+			t.Fatalf("plot %.10q: rendered scroll hint = %v, want %v", tc.plot, got, tc.want)
+		}
+		headlessKey(t, f, "LeftArrow")
+	}
+}
