@@ -212,6 +212,7 @@ func (a *App) pushMovieDetail(media *MediaItem) {
 		movieTitle: media.Title,
 	}
 	a.detailList.Position = layout.Position{}
+	a.detailScrolls = false
 }
 
 // pushShowDetail opens the full-screen detail page for a show. Does nothing
