@@ -109,6 +109,39 @@ func TestRefreshKeepsBrowsePosition(t *testing.T) {
 	}
 }
 
+func TestRefreshRestoresInactiveBrowsePosition(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		refreshed  []string
+		wantPath   string
+		wantSelect string
+	}{
+		{"keeps title after reorder", []string{"Avatar", "Star Gate", "Star Trek", "Star Wars"}, "Star ", "Star Wars"},
+		{"removed title", []string{"Avatar", "Star Gate", "Star Trek"}, "Star ", "Star Trek"},
+		{"collapsed group", []string{"Avatar", "Star Trek"}, "", "Star Trek"},
+		{"empty Movies", nil, "", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a := newRestoreTestApp(restoreMovies("Avatar", "Star Trek", "Star Wars"), nil)
+			a.navigateForward()
+			selectRow(t, a, "Star ")
+			a.navigateForward()
+			selectRow(t, a, "Star Wars")
+			a.toggleSection()
+			a.applyListingMode(ListingModeDateAdded)
+
+			publishRefresh(a, restoreMovies(tc.refreshed...), nil, true)
+
+			a.applyListingMode(ListingModeTitle)
+			a.toggleSection()
+			nav := a.browse.nav
+			if nav.isAtRoot() || nav.section != SectionMovies || nav.path[0] != a.sectionRoot(SectionMovies) || nav.getCurrentPath() != tc.wantPath || selectedRow(a) != tc.wantSelect {
+				t.Fatalf("restored path %q, selected %q, want %q, %q in the refreshed Movies tree", nav.getCurrentPath(), selectedRow(a), tc.wantPath, tc.wantSelect)
+			}
+		})
+	}
+}
+
 func TestRefreshKeepsHomeAndEmptySection(t *testing.T) {
 	a := newRestoreTestApp(restoreMovies("Avatar"), nil)
 	a.browse.nav.section = SectionShows

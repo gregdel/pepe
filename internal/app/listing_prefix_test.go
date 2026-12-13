@@ -145,15 +145,13 @@ func TestPrefixSelectionRestoration(t *testing.T) {
 			if selected := a.selectedBrowseMedia(); selected == nil || selected.ID != id || a.browse.nav.getCurrentPath() != "Up" {
 				t.Fatalf("restored media = %+v, want %q in Up group", selected, id)
 			}
-			// Mode changes intentionally reset selection to the section root.
-			for _, mode := range []ListingMode{ListingModeDateAdded, ListingModeTitle} {
-				a.applyListingMode(mode)
-				if !a.browse.nav.isAtSectionRoot() || a.browse.nav.section != SectionMovies {
-					t.Fatal("mode change lost the browse section")
-				}
-				if !a.browse.nav.navigateToMedia(a.sectionRoot(SectionMovies), mediaKindMovie, id) {
-					t.Fatalf("media %q unreachable in mode %v", id, mode)
-				}
+			a.applyListingMode(ListingModeDateAdded)
+			if !a.browse.nav.isAtSectionRoot() || a.browse.nav.section != SectionMovies {
+				t.Fatal("mode change lost the browse section")
+			}
+			a.applyListingMode(ListingModeTitle)
+			if selected := a.selectedBrowseMedia(); selected == nil || selected.ID != id || a.browse.nav.getCurrentPath() != "Up" {
+				t.Fatalf("mode change restored %+v, want %q in Up group", selected, id)
 			}
 		})
 	}

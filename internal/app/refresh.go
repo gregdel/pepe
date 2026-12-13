@@ -146,7 +146,6 @@ func (a *App) applyRefreshResult(snapshot LibrarySnapshot) {
 		snapshot = a.snapshotForMode(a.browse.library.mode)
 	}
 	a.applyLibrarySnapshot(snapshot)
-	a.browse.nav = newNavigationState()
 	a.images.reset()
 	a.thumbs.reset()
 	a.backdrops.reset()

@@ -247,6 +247,20 @@ func TestNavListSnaps(t *testing.T) {
 	}
 }
 
+func TestRestoredNavListSnaps(t *testing.T) {
+	a := motionListApp(t)
+	now := settleNav(t, a, time.Unix(1_700_000_000, 0))
+	a.navigateVertical(1)
+	if !layoutNavFrame(a, now) {
+		t.Fatal("moving to the next row did not start motion")
+	}
+	a.toggleSection()
+	a.toggleSection() // Neither change has been drawn: the node and mode are the same.
+	if layoutNavFrame(a, now) || a.browse.nav.cursor != 1 || a.browse.navMotion.highlightOffset() != 0 {
+		t.Fatal("switching back did not snap to the remembered row")
+	}
+}
+
 // plainFocusList lays out a focus list of n 50 px rows in a 200 px viewport
 // at now, scrolling only to keep the cursor visible, and reports whether it
 // asked for another frame.

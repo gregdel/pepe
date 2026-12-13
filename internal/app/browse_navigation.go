@@ -23,10 +23,11 @@ type libraryView struct {
 }
 
 type browseState struct {
-	library  libraryView
-	nav      *NavigationState
-	focus    browseFocus
-	backdrop backdropState
+	library   libraryView
+	nav       *NavigationState
+	positions [listingModeCount][sectionCount]*savedSelection
+	focus     browseFocus
+	backdrop  backdropState
 	// previewTextTop is where the terminal preview's text starts, set while
 	// laying it out; -1 without one.
 	previewTextTop int
@@ -101,20 +102,39 @@ func (a *App) snapshotForMode(mode ListingMode) LibrarySnapshot {
 	return a.client.getSnapshot()
 }
 
+func (a *App) rememberBrowsePosition() {
+	b := &a.browse
+	if !b.nav.isAtRoot() {
+		b.positions[b.library.mode][b.nav.section] = a.captureSelection()
+	}
+}
+
+func (a *App) enterSection(section Section) {
+	if sel := a.browse.positions[a.browse.library.mode][section]; sel != nil {
+		a.restoreSelection(sel)
+		return
+	}
+	a.browse.nav.resetToSection(section, a.sectionRoot(section))
+}
+
+func (a *App) leaveSection() {
+	a.rememberBrowsePosition()
+	a.browse.nav.returnToHome()
+}
+
 func (a *App) applyListingMode(mode ListingMode) {
 	a.browse.closePage()
-	wasAtRoot := a.browse.nav.isAtRoot()
-	section := a.browse.nav.section
-	homeCursor := a.browse.nav.cursor
+	nav := a.browse.nav
+	a.rememberBrowsePosition()
 
 	snapshot := a.snapshotForMode(mode)
 	a.applyLibrarySnapshot(snapshot)
 	a.browse.library.mode = mode
-	a.browse.nav = newNavigationState()
-	if wasAtRoot {
-		a.browse.nav.cursor = homeCursor
+	if nav.isAtRoot() {
+		a.browse.nav = newNavigationState()
+		a.browse.nav.cursor = nav.cursor
 	} else {
-		a.browse.nav.resetToSection(section, a.sectionRoot(section))
+		a.enterSection(nav.section)
 	}
 	a.detail = nil
 }
@@ -149,7 +169,7 @@ func (a *App) navigateLeft() {
 		return
 	}
 	if a.browse.nav.isAtSectionRoot() {
-		a.browse.nav.returnToHome()
+		a.leaveSection()
 		return
 	}
 	a.browse.nav.goBack()
@@ -159,7 +179,7 @@ func (a *App) navigateLeft() {
 func (a *App) navigateHome() {
 	a.popDetail()
 	a.browse.closePage()
-	a.browse.nav.returnToHome()
+	a.leaveSection()
 	a.browse.focus = browseFocusContent
 }
 
@@ -174,7 +194,7 @@ func (a *App) navigateEscape() {
 		return
 	}
 	if a.browse.nav.isAtSectionRoot() {
-		a.browse.nav.returnToHome()
+		a.leaveSection()
 		return
 	}
 	a.browse.nav.goBack()
@@ -193,11 +213,7 @@ func (a *App) navigateForward() {
 		return
 	}
 	if a.browse.nav.isAtRoot() {
-		section := SectionMovies
-		if a.browse.nav.cursor == int(SectionShows) {
-			section = SectionShows
-		}
-		a.browse.nav.resetToSection(section, a.sectionRoot(section))
+		a.enterSection(Section(a.browse.nav.cursor))
 		return
 	}
 
@@ -227,5 +243,6 @@ func (a *App) toggleSection() {
 	if a.browse.nav.section == SectionMovies {
 		section = SectionShows
 	}
-	a.browse.nav.resetToSection(section, a.sectionRoot(section))
+	a.rememberBrowsePosition()
+	a.enterSection(section)
 }

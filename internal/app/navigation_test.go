@@ -90,24 +90,19 @@ func TestNavigationState_getSelectedChild(t *testing.T) {
 
 func TestNavigationState_goBack(t *testing.T) {
 	nav := newNavigationState()
-	node1 := &RadixNode{Label: "node1"}
-	node2 := &RadixNode{Label: "node2"}
-
-	nav.path = []*RadixNode{node1, node2}
-	nav.cursor = 5
+	child := &RadixNode{Label: "child"}
+	root := &RadixNode{Children: []*RadixNode{{Label: "first"}, child}}
+	nav.resetToSection(SectionShows, root)
+	nav.goForward(child)
 
 	nav.goBack()
-
-	if len(nav.path) != 1 {
-		t.Errorf("Expected path length 1, got %d", len(nav.path))
+	if !nav.isAtSectionRoot() || nav.getCurrentNode() != root || nav.getSelectedChild() != child {
+		t.Fatalf("Back did not select the child just left: path %v, cursor %d", nav.path, nav.cursor)
 	}
 
-	if nav.path[0] != node1 {
-		t.Error("Expected first node to remain in path")
-	}
-
-	if nav.cursor != 0 {
-		t.Errorf("Expected cursor to be reset to 0, got %d", nav.cursor)
+	nav.goBack()
+	if !nav.isAtRoot() || nav.cursor != int(SectionShows) {
+		t.Fatal("Back from the section root did not select Shows at Home")
 	}
 }
 

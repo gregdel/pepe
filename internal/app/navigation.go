@@ -1,9 +1,12 @@
 package app
 
-import "strings"
+import (
+	"slices"
+	"strings"
+)
 
-// savedSelection captures the browse position by stable identity, so a library
-// refresh can restore it in a rebuilt tree.
+// savedSelection captures a browse position without retaining nodes from a
+// library snapshot.
 type savedSelection struct {
 	section Section
 	home    bool // on the Movies/Shows chooser
@@ -29,12 +32,13 @@ func (a *App) captureSelection() *savedSelection {
 	return sel
 }
 
-// restoreSelection rebuilds the captured position in the freshly applied
-// library snapshot: the same title wherever it moved, else the nearest row
-// (restorePath).
+// restoreSelection restores a position in the active listing: the same title
+// (preferring the original spelling), else the nearest row (restorePath).
 func (a *App) restoreSelection(sel *savedSelection) {
 	nav := newNavigationState()
 	a.browse.nav = nav
+	// Snap even if two view changes between frames return to the same node.
+	a.browse.navMotion.valid = false
 	nav.section = sel.section
 	root := a.sectionRoot(sel.section)
 	if sel.home || root == nil {
@@ -44,10 +48,14 @@ func (a *App) restoreSelection(sel *savedSelection) {
 		}
 		return
 	}
-	if sel.mediaID != "" && nav.navigateToMedia(root, sel.mediaType, sel.mediaID) {
-		return
-	}
 	nav.restorePath(root, sel.prefix, sel.target, sel.cursor)
+	if sel.mediaID != "" {
+		// A title can have several radix aliases. Keep the restored row if it
+		// still points to this title instead of jumping to the first alias.
+		if media := a.selectedBrowseMedia(); media == nil || media.Type != sel.mediaType || media.ID != sel.mediaID {
+			nav.navigateToMedia(root, sel.mediaType, sel.mediaID)
+		}
+	}
 }
 
 // Section represents which main section we're in
@@ -56,6 +64,7 @@ type Section int
 const (
 	SectionMovies Section = iota
 	SectionShows
+	sectionCount
 )
 
 // NavigationState tracks where we are in the navigation tree
@@ -105,11 +114,17 @@ func (n *NavigationState) getSelectedChild() *RadixNode {
 	return nil
 }
 
-// goBack moves up one level in the tree
+// goBack moves up one level, selecting the group just left.
 func (n *NavigationState) goBack() {
-	if len(n.path) > 0 {
-		n.path = n.path[:len(n.path)-1]
-		n.cursor = 0
+	if n.isAtRoot() {
+		return
+	}
+	child := n.getCurrentNode()
+	n.path = n.path[:len(n.path)-1]
+	if parent := n.getCurrentNode(); parent != nil {
+		n.cursor = max(0, slices.Index(parent.Children, child))
+	} else {
+		n.returnToHome()
 	}
 }
 

@@ -449,12 +449,7 @@ func (a *App) layoutNavList(gtx C) D {
 				return a.groupRow(gtx, "", item.name, item.count, selected)
 			}, func() {
 				a.browse.focus = browseFocusContent
-				a.browse.nav.cursor = i
-				section := SectionMovies
-				if i == int(SectionShows) {
-					section = SectionShows
-				}
-				a.browse.nav.resetToSection(section, a.sectionRoot(section))
+				a.enterSection(Section(i))
 			})
 		})
 	}

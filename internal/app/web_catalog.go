@@ -180,6 +180,9 @@ func (a *App) openFromWeb(kind MediaKind, id string, play bool) {
 	if kind == mediaKindShow {
 		section = SectionShows
 	}
+	if section != a.browse.nav.section {
+		a.rememberBrowsePosition()
+	}
 	if a.browse.nav.navigateToMedia(a.sectionRoot(section), kind, id) {
 		a.browse.nav.section = section
 	}
