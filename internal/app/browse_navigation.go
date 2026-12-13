@@ -213,7 +213,11 @@ func (a *App) navigateForward() {
 		return
 	}
 	if a.browse.nav.isAtRoot() {
-		a.enterSection(Section(a.browse.nav.cursor))
+		section := SectionMovies
+		if a.browse.nav.cursor == int(SectionShows) {
+			section = SectionShows
+		}
+		a.enterSection(section)
 		return
 	}
 

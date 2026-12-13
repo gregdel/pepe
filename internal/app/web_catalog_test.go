@@ -121,17 +121,16 @@ func TestHeadlessWebOpenTitle(t *testing.T) {
 
 	f.app.subPopup = &SubtitlePopup{}
 	f.app.openLogs()
-	open(`{"kind":"movie","id":"movie-new"}`, http.StatusAccepted)
-	if d := f.app.detail; d == nil || d.kind != detailMovie || d.movieID != "movie-new" {
-		t.Fatalf("detail = %+v, want movie-new", f.app.detail)
+	open(`{"kind":"movie","id":"movie-old"}`, http.StatusAccepted)
+	if d := f.app.detail; d == nil || d.kind != detailMovie || d.movieID != "movie-old" {
+		t.Fatalf("detail = %+v, want movie-old", f.app.detail)
 	}
 	if f.app.subPopup != nil || f.app.browse.onPage() || f.app.browse.focus != browseFocusContent {
 		t.Fatal("opening a title left the popup, a rail page or the rail focused")
 	}
-	if media := f.app.selectedBrowseMedia(); media == nil || media.ID != "movie-new" || f.app.browse.nav.section != SectionMovies {
-		t.Fatalf("browse selection = %+v, want movie-new", media)
+	if media := f.app.selectedBrowseMedia(); media == nil || media.ID != "movie-old" || f.app.browse.nav.section != SectionMovies {
+		t.Fatalf("browse selection = %+v, want movie-old", media)
 	}
-	f.app.popDetail()
 
 	open(`{"kind":"show","id":"show-one"}`, http.StatusAccepted)
 	if d := f.app.detail; d == nil || d.show == nil || d.show.showID != "show-one" || d.show.focus != focusTabs {
@@ -139,6 +138,11 @@ func TestHeadlessWebOpenTitle(t *testing.T) {
 	}
 	if media := f.app.selectedBrowseMedia(); media == nil || media.ID != "show-one" || f.app.browse.nav.section != SectionShows {
 		t.Fatalf("browse selection = %+v, want show-one", media)
+	}
+	f.app.popDetail()
+	headlessKey(t, f, "Tab")
+	if media := f.app.selectedBrowseMedia(); media == nil || media.ID != "movie-old" || f.app.browse.nav.section != SectionMovies {
+		t.Fatalf("browse selection after Tab = %+v, want movie-old in Movies", media)
 	}
 
 	// A running player defers the launch, as every catalog launch does.

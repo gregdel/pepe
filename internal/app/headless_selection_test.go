@@ -153,6 +153,16 @@ func TestHeadlessBrowseRemembersSmartListAlias(t *testing.T) {
 	if got := headlessSelection(t, f).Label; got != "Movies" {
 		t.Fatalf("Home selected %q, want Movies", got)
 	}
+	key("LeftArrow") // focus the rail from Home
+	key("UpArrow")
+	if got := headlessSelection(t, f).Label; got != "Last added" {
+		t.Fatalf("rail selected %q, want Last added", got)
+	}
+	key("DownArrow")  // back to Smart list
+	key("RightArrow") // return focus to Home
+	if got := headlessSelection(t, f).Label; got != "Movies" {
+		t.Fatalf("after switching modes from Home, selection = %q, want Movies", got)
+	}
 	key("RightArrow")
 	check(ListingModeTitle, "The Star Tr", "The Star Trek")
 	key("LeftArrow")
