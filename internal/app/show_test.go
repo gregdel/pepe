@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"gioui.org/layout"
+	"github.com/gregdel/pepe/internal/driver"
 	polochon "github.com/odwrtw/polochon/lib"
 	"github.com/odwrtw/polochon/lib/papi"
 )
@@ -99,10 +100,11 @@ func TestHeadlessShowListVisibility(t *testing.T) {
 	}
 
 	// Switching from a scrolled episode list to an empty season and back must
-	// restore a valid first-episode selection without scrolling the empty list.
+	// restore the highlighted episode without scrolling the empty list.
 	s.focus = focusTabs
 	s.seasonCursor = 18
 	frame(t)
+	wantEpisode := s.epCursor
 	headlessKey(t, f, "RightArrow")
 	if s.seasonCursor != 19 || s.epCursor != 0 || !headlessHasLabel(f.driver.Tree(), "No episodes") {
 		t.Fatal("empty season did not render with the episode cursor reset")
@@ -114,6 +116,9 @@ func TestHeadlessShowListVisibility(t *testing.T) {
 	}
 	s.focus = focusTabs
 	headlessKey(t, f, "LeftArrow")
+	if s.epCursor != wantEpisode {
+		t.Fatalf("episode cursor after empty season = %d, want %d", s.epCursor, wantEpisode)
+	}
 	visible(t, "episodes after empty season", &s.epList, s.epCursor)
 }
 
@@ -229,6 +234,126 @@ func TestPushShowDetailSelectsResumeEpisode(t *testing.T) {
 					s.seasonCursor, s.epCursor, s.focus, tc.season, tc.episode)
 			}
 		})
+	}
+}
+
+func TestShowSeasonRemembersEpisode(t *testing.T) {
+	item := restoreShow(map[int][]int{3: {1, 2, 3}, 4: {2, 4}})
+	for name, focus := range map[string]showFocusZone{"tabs": focusTabs, "episodes": focusEpisodes} {
+		t.Run(name, func(t *testing.T) {
+			s := &showPage{seasons: createSeasonNodes(item.show), epCursor: 2, focus: focus}
+			s.right()
+			assertShowEpisode(t, s, 4, 2, focus)
+			s.left()
+			assertShowEpisode(t, s, 3, 3, focus)
+		})
+	}
+}
+
+func TestShowSeasonRestoresEpisodeAfterRefresh(t *testing.T) {
+	item := restoreShow(map[int][]int{3: {1, 3, 7}, 4: {1}})
+	for _, tc := range []struct {
+		name     string
+		episodes []int
+		want     int
+	}{
+		{"inserted before", []int{1, 2, 3, 7}, 3},
+		{"removed with higher", []int{1, 2, 7}, 7},
+		{"removed with only lower", []int{0, 1, 2}, 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			updated := restoreShow(map[int][]int{2: {1}, 3: tc.episodes, 4: {1}})
+			for _, away := range []bool{false, true} {
+				s := &showPage{seasons: createSeasonNodes(item.show), epCursor: 1}
+				if away {
+					s.right()
+				}
+				s.reseat(createSeasonNodes(updated.show))
+				if away {
+					assertShowEpisode(t, s, 4, 1, focusEpisodes)
+					s.left()
+				}
+				assertShowEpisode(t, s, 3, tc.want, focusEpisodes)
+			}
+		})
+	}
+	t.Run("current season removed", func(t *testing.T) {
+		item := restoreShow(map[int][]int{3: {1}, 4: {1, 2}})
+		s := &showPage{seasons: createSeasonNodes(item.show)}
+		s.right()
+		s.down()
+		s.left()
+
+		updated := restoreShow(map[int][]int{4: {1, 2}})
+		s.reseat(createSeasonNodes(updated.show))
+		assertShowEpisode(t, s, 4, 2, focusEpisodes)
+	})
+}
+
+func TestShowSeasonMemoryStartsFromResumeAndEndsWithPage(t *testing.T) {
+	item := restoreShow(map[int][]int{3: {1, 2, 3}, 4: {1}})
+	a := &App{client: &APIClient{shows: map[string]*papi.Show{item.media.ID: item.show}}, progress: newProgressStore()}
+	a.progress.recordPlayback(episodeMediaKey(item.media.ID, 3, 2), 300, 0, false)
+	a.pushShowDetail(item.media)
+	s := a.detail.show
+	assertShowEpisode(t, s, 3, 2, focusTabs)
+	s.right()
+	s.left()
+	assertShowEpisode(t, s, 3, 2, focusTabs)
+
+	s.down()
+	s.down()
+	s.right()
+	s.left()
+	assertShowEpisode(t, s, 3, 3, focusEpisodes)
+	a.popDetail()
+	a.pushShowDetail(item.media)
+	assertShowEpisode(t, a.detail.show, 3, 2, focusTabs)
+}
+
+func TestShowSeasonMemoryWhenPlaybackRevealsEpisode(t *testing.T) {
+	item := restoreShow(map[int][]int{3: {1, 2}, 4: {1, 2, 3}})
+	s := &showPage{seasons: createSeasonNodes(item.show), epCursor: 1, focus: focusTabs}
+	a := &App{detail: &detailScreen{kind: detailShow, show: s}}
+	a.revealEpisode(episodeMediaKey(item.media.ID, 4, 3))
+	assertShowEpisode(t, s, 4, 3, focusEpisodes)
+	s.left()
+	assertShowEpisode(t, s, 3, 2, focusEpisodes)
+	s.right()
+	assertShowEpisode(t, s, 4, 3, focusEpisodes)
+}
+
+func TestHeadlessShowSeasonMemoryAcrossKeyAndTabClick(t *testing.T) {
+	f := newHeadlessFixture(t)
+	f.app.client.shows["show-one"].Seasons[2].Episodes[2] = headlessEpisode(2, 2, "Second Episode")
+	f.app.pushShowDetail(&MediaItem{ID: "show-one", Title: "Fixture Show", Type: mediaKindShow})
+	if err := f.driver.Refresh(); err != nil {
+		t.Fatal(err)
+	}
+	s := f.app.detail.show
+	headlessKey(t, f, "DownArrow")
+	headlessKey(t, f, "DownArrow")
+	assertShowEpisode(t, s, 1, 2, focusEpisodes)
+	headlessKey(t, f, "RightArrow")
+	assertShowEpisode(t, s, 2, 1, focusEpisodes)
+	headlessKey(t, f, "DownArrow")
+	assertShowEpisode(t, s, 2, 2, focusEpisodes)
+	headlessKey(t, f, "LeftArrow")
+	assertShowEpisode(t, s, 1, 2, focusEpisodes)
+	headlessClick(t, f, driver.ClickTarget{Label: "Season 2", Occurrence: 1})
+	assertShowEpisode(t, s, 2, 2, focusTabs)
+	headlessClick(t, f, driver.ClickTarget{Label: "Season 1", Occurrence: 1})
+	assertShowEpisode(t, s, 1, 2, focusTabs)
+}
+
+func assertShowEpisode(t *testing.T, s *showPage, season, episode int, focus showFocusZone) {
+	t.Helper()
+	node := s.currentEpisode()
+	if node == nil || node.Episode == nil {
+		t.Fatalf("no episode selected; want S%02dE%02d", season, episode)
+	}
+	if ep := node.Episode; ep.Season != season || ep.Episode != episode || s.focus != focus {
+		t.Fatalf("selected S%02dE%02d with focus %v; want S%02dE%02d with focus %v", ep.Season, ep.Episode, s.focus, season, episode, focus)
 	}
 }
 

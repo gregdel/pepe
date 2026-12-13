@@ -47,9 +47,10 @@ type showPage struct {
 	seasons []*DynamicNode
 	version int // counts reseats, so refreshed lists snap (showMotionKey)
 
-	seasonCursor int
-	epCursor     int
-	focus        showFocusZone
+	seasonCursor      int
+	epCursor          int
+	focus             showFocusZone
+	rememberedEpisode map[string]int // season label → episode number
 
 	// persistent scroll state (must survive between frames)
 	tabsList   layout.List
@@ -76,21 +77,59 @@ func (s *showPage) currentEpisode() *DynamicNode {
 	return season.Children[s.epCursor]
 }
 
-// switchSeason moves the season cursor by delta (clamped) and resets the
-// episode cursor to the first episode of the newly selected season.
+// switchSeason moves the season cursor by delta (clamped), restoring the
+// new season's remembered episode or starting at its first episode.
 func (s *showPage) switchSeason(delta int) {
 	next := min(max(s.seasonCursor+delta, 0), len(s.seasons)-1)
 	if next != s.seasonCursor {
+		s.rememberEpisode()
 		s.seasonCursor = next
-		s.epCursor = 0
+		s.restoreEpisode(0)
+	}
+}
+
+// rememberEpisode saves the highlighted episode number for the current season.
+func (s *showPage) rememberEpisode() {
+	if episode := s.currentEpisode(); episode != nil && episode.Episode != nil {
+		if s.rememberedEpisode == nil {
+			s.rememberedEpisode = make(map[string]int)
+		}
+		s.rememberedEpisode[s.currentSeason().Label] = episode.Episode.Episode
+	}
+}
+
+// restoreEpisode selects the first number at or above the remembered one, else
+// the last lower. If nothing is remembered, it uses fallback as the index.
+func (s *showPage) restoreEpisode(fallback int) {
+	s.epCursor = 0
+	season := s.currentSeason()
+	if season == nil {
+		return
+	}
+	number, ok := s.rememberedEpisode[season.Label]
+	if !ok {
+		s.epCursor = max(0, min(fallback, len(season.Children)-1))
+		return
+	}
+	// Episodes are sorted by number. Choose the first at or above the
+	// remembered number, or the last lower one if none is high enough.
+	for i, node := range season.Children {
+		if node.Episode == nil {
+			continue
+		}
+		s.epCursor = i
+		if node.Episode.Episode >= number {
+			break
+		}
 	}
 }
 
 // reseat replaces the seasons with refreshed ones, keeping the selected season
-// and episode by number; when they are gone, the cursors keep their position,
-// clamped, so the selection lands on a neighbour.
+// by label (or clamping its old index) and restoring that season's episode.
+// A removed episode selects the next higher number, or the closest lower one.
 func (s *showPage) reseat(seasons []*DynamicNode) {
-	season, episode := s.currentSeason(), s.currentEpisode()
+	season := s.currentSeason()
+	s.rememberEpisode()
 	s.seasons = seasons
 	s.version++
 	s.seasonCursor = max(0, min(s.seasonCursor, len(seasons)-1))
@@ -102,16 +141,7 @@ func (s *showPage) reseat(seasons []*DynamicNode) {
 			}
 		}
 	}
-	episodes := s.seasons[s.seasonCursor].Children
-	s.epCursor = max(0, min(s.epCursor, len(episodes)-1))
-	if episode != nil && episode.Episode != nil {
-		for i, node := range episodes {
-			if node.Episode != nil && node.Episode.Season == episode.Episode.Season && node.Episode.Episode == episode.Episode.Episode {
-				s.epCursor = i
-				break
-			}
-		}
-	}
+	s.restoreEpisode(s.epCursor)
 }
 
 // up moves the focus/cursor up: within the episode list, then to the tabs.
@@ -152,6 +182,9 @@ func (a *App) revealEpisode(key string) {
 	for si, season := range s.seasons {
 		for ei, node := range season.Children {
 			if node.Episode != nil && episodeMediaKey(node.ShowID, node.Episode.Season, node.Episode.Episode) == key {
+				if si != s.seasonCursor {
+					s.rememberEpisode()
+				}
 				s.seasonCursor, s.epCursor, s.focus = si, ei, focusEpisodes
 				return
 			}
